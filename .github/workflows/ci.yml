@@ -1,0 +1,65 @@
+name: Star Cluster CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  web-setup:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web-setup
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web-setup/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-setup-dist
+          path: internal/webui/dist
+
+  go-test-and-lint:
+    needs: web-setup
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-setup-dist
+          path: internal/webui/dist
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - run: go vet ./...
+      - run: go test -race -v ./...
+      - run: go build -o bin/remctl ./cmd/remctl
+      - run: ./bin/remctl version
+
+  validate-templates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose templates
+        run: |
+          POSTGRES_PASSWORD=ci MINIO_ROOT_USER=ci MINIO_ROOT_PASSWORD=ci \
+          docker compose \
+            -f templates/compose/compose.base.yml \
+            -f templates/compose/compose.infra.yml \
+            --profile slot-blue \
+            --profile managed-postgres \
+            --profile managed-redis \
+            --profile managed-qdrant \
+            --profile managed-minio \
+            --profile managed-ollama \
+            config -q
+      - name: Validate release lockfile and Tier 0 manifest JSON
+        run: |
+          python3 -c "import json; lf=json.load(open('releases/lockfile.json')); mf=json.load(open('releases/tier0-manifest.json')); assert lf['manifest_schema_version'] == mf['schema_version']; assert len(mf['tier0_env_vars']) >= 90"

@@ -1,0 +1,43 @@
+# Rendered by remctl — active upstream is persisted in active_upstream.conf
+{
+    admin unix//var/run/caddy/caddy-admin.sock
+{{- if .IsLocalhost }}
+    auto_https off
+{{- else if .ACMEEmail }}
+    email {{ .ACMEEmail }}
+{{- end }}
+}
+
+{{- if .IsLocalhost }}
+:{{ .HTTPPort }} {
+{{- else }}
+{{ .Domain }} {
+{{- end }}
+    encode zstd gzip
+
+    header {
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+{{- if not .IsLocalhost }}
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+{{- end }}
+        -Server
+    }
+
+    import /etc/caddy/active_upstream.conf
+
+    # Static Vite SPA (rem-web) served same-origin (VITE_API_BASE_URL="")
+    handle {
+        reverse_proxy web:8080
+    }
+}
+{{- if and (not .IsLocalhost) .ManagedMinIO .MinIOSubdomain }}
+
+{{ .MinIOSubdomain }} {
+    # Split-horizon TLS proxy for MinIO presigned URLs (preserves AWS SigV4 Host header)
+    reverse_proxy minio:9000 {
+        header_up Host {upstream_hostport}
+        flush_interval -1
+    }
+}
+{{- end }}

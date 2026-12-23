@@ -1,0 +1,238 @@
+package probes
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"net/url"
+	"os/exec"
+	"strings"
+	"time"
+
+	"github.com/StarGazer-SI/star-cluster/internal/config"
+)
+
+// 1x1 transparent PNG (67 bytes) for multimodal LLM vision verification (ADR D15).
+const oneByOnePNGBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
+
+type Result struct {
+	ID          string `json:"id"`
+	Label       string `json:"label"`
+	Status      string `json:"status"` // ready | pending | error | idle
+	Detail      string `json:"detail"`
+	Remediation string `json:"remediation,omitempty"`
+}
+
+func RunAll(ctx context.Context, intent config.ClusterIntent) []Result {
+	results := []Result{
+		checkDocker(ctx),
+	}
+
+	if intent.Services.Postgres.Mode == config.ModeExternal {
+		results = append(results, checkTCPURL("postgres", "PostgreSQL (External)", intent.Services.Postgres.ExternalURL, "5432"))
+	} else {
+		results = append(results, Result{ID: "postgres", Label: "PostgreSQL", Status: "ready", Detail: "Auto-managed container profile (postgres:16-alpine)"})
+	}
+
+	if intent.Services.Redis.Mode == config.ModeExternal {
+		results = append(results, checkTCPURL("redis", "Redis (External)", intent.Services.Redis.ExternalURL, "6379"))
+	} else {
+		results = append(results, Result{ID: "redis", Label: "Redis", Status: "ready", Detail: "Auto-managed container profile (redis:7-alpine)"})
+	}
+
+	if intent.Services.Qdrant.Mode == config.ModeExternal {
+		results = append(results, checkHTTPHealth(ctx, "qdrant", "Qdrant (External)", strings.TrimRight(intent.Services.Qdrant.ExternalURL, "/")+"/collections", intent.Services.Qdrant.APIKey, "api-key"))
+	} else {
+		results = append(results, Result{ID: "qdrant", Label: "Qdrant Vector Store", Status: "ready", Detail: "Auto-managed container profile (qdrant)"})
+	}
+
+	if intent.Services.S3.Mode == config.ModeExternal {
+		if strings.TrimSpace(intent.Services.S3.EndpointURL) != "" {
+			results = append(results, checkTCPURL("s3", "Object Storage (External S3)", intent.Services.S3.EndpointURL, "443"))
+		} else {
+			results = append(results, Result{ID: "s3", Label: "Object Storage (AWS S3)", Status: "ready", Detail: fmt.Sprintf("Native AWS S3 bucket %s (%s)", intent.Services.S3.Bucket, intent.Services.S3.Region)})
+		}
+	} else {
+		results = append(results, Result{ID: "s3", Label: "Object Storage (MinIO)", Status: "ready", Detail: fmt.Sprintf("Auto-managed MinIO + DuckDB backend=%s", intent.Services.DuckDB.Backend)})
+	}
+
+	if intent.Services.LLM.Mode == config.ModeExternal {
+		results = append(results, CheckVisionLLM(ctx, intent.Services.LLM.ProviderURL, intent.Services.LLM.APIKey, intent.Services.LLM.MainModel))
+	} else {
+		results = append(results, Result{ID: "vision", Label: "Multimodal LLM (Ollama)", Status: "pending", Detail: fmt.Sprintf("Local Ollama model %s — run model check or deploy to verify vision", intent.Services.LLM.MainModel)})
+	}
+
+	if intent.Services.Embeddings.Mode == config.ModeExternal {
+		results = append(results, CheckEmbeddings(ctx, intent.Services.Embeddings.ProviderURL, intent.Services.Embeddings.APIKey, intent.Services.Embeddings.Model))
+	} else {
+		results = append(results, Result{ID: "embeddings", Label: "Embeddings (Ollama)", Status: "ready", Detail: fmt.Sprintf("Local Ollama embedding model %s", intent.Services.Embeddings.Model)})
+	}
+
+	return results
+}
+
+func checkDocker(ctx context.Context) Result {
+	cmd := exec.CommandContext(ctx, "docker", "compose", "version")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return Result{
+			ID:          "docker",
+			Label:       "Docker & Compose v2",
+			Status:      "error",
+			Detail:      "Docker Compose v2 not available",
+			Remediation: "Install Docker Desktop or Docker Engine + docker-compose-plugin and ensure the daemon is running.",
+		}
+	}
+	return Result{
+		ID:     "docker",
+		Label:  "Docker & Compose v2",
+		Status: "ready",
+		Detail: strings.TrimSpace(string(out)),
+	}
+}
+
+func checkTCPURL(id, label, rawURL, defaultPort string) Result {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil || u.Hostname() == "" {
+		return Result{ID: id, Label: label, Status: "error", Detail: "Invalid URL", Remediation: "Check URL scheme, host, and port."}
+	}
+	port := u.Port()
+	if port == "" {
+		port = defaultPort
+	}
+	conn, err := net.DialTimeout("tcp", net.JoinHostPort(u.Hostname(), port), 4*time.Second)
+	if err != nil {
+		return Result{ID: id, Label: label, Status: "error", Detail: err.Error(), Remediation: "Verify host firewall, credentials, and network reachability."}
+	}
+	_ = conn.Close()
+	return Result{ID: id, Label: label, Status: "ready", Detail: fmt.Sprintf("TCP reachable at %s:%s", u.Hostname(), port)}
+}
+
+func checkHTTPHealth(ctx context.Context, id, label, endpoint, secret, headerName string) Result {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return Result{ID: id, Label: label, Status: "error", Detail: err.Error()}
+	}
+	if secret != "" && headerName != "" {
+		req.Header.Set(headerName, secret)
+	}
+	client := &http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return Result{ID: id, Label: label, Status: "error", Detail: err.Error()}
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		return Result{ID: id, Label: label, Status: "error", Detail: fmt.Sprintf("HTTP %d from %s", resp.StatusCode, endpoint)}
+	}
+	return Result{ID: id, Label: label, Status: "ready", Detail: fmt.Sprintf("HTTP %d OK", resp.StatusCode)}
+}
+
+// CheckVisionLLM executes the lightweight 1x1 PNG multimodal probe (ADR D15).
+func CheckVisionLLM(ctx context.Context, baseURL, apiKey, model string) Result {
+	endpoint := strings.TrimRight(baseURL, "/") + "/chat/completions"
+	payload := map[string]any{
+		"model":       model,
+		"max_tokens":  1,
+		"temperature": 0.0,
+		"messages": []map[string]any{
+			{
+				"role": "user",
+				"content": []map[string]any{
+					{"type": "text", "text": "Reply ok."},
+					{"type": "image_url", "image_url": map[string]string{"url": "data:image/png;base64," + oneByOnePNGBase64}},
+				},
+			},
+		},
+	}
+	raw, _ := json.Marshal(payload)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(raw))
+	if err != nil {
+		return Result{ID: "vision", Label: "Multimodal Vision Probe", Status: "error", Detail: err.Error()}
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if strings.TrimSpace(apiKey) != "" {
+		req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(apiKey))
+	}
+	client := &http.Client{Timeout: 15 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return Result{ID: "vision", Label: "Multimodal Vision Probe", Status: "error", Detail: err.Error(), Remediation: "Verify LLM_PROVIDER_URL and network access."}
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		return Result{
+			ID:          "vision",
+			Label:       "Multimodal Vision Probe",
+			Status:      "error",
+			Detail:      fmt.Sprintf("Model %s rejected 1x1 PNG vision probe (HTTP %d)", model, resp.StatusCode),
+			Remediation: "Project Rem requires a vision-capable multimodal model (e.g. gpt-4o-mini, gemini-2.5-flash, qwen2.5vl:7b).",
+		}
+	}
+	return Result{ID: "vision", Label: "Multimodal Vision Probe", Status: "ready", Detail: fmt.Sprintf("Model %s accepted 1x1 PNG multimodal input", model)}
+}
+
+// CheckEmbeddings verifies the embedding provider and inspects vector dimensionality.
+func CheckEmbeddings(ctx context.Context, baseURL, apiKey, model string) Result {
+	endpoint := strings.TrimRight(baseURL, "/") + "/embeddings"
+	raw, _ := json.Marshal(map[string]any{"model": model, "input": "healthcheck"})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(raw))
+	if err != nil {
+		return Result{ID: "embeddings", Label: "Embeddings Probe", Status: "error", Detail: err.Error()}
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if strings.TrimSpace(apiKey) != "" {
+		req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(apiKey))
+	}
+	client := &http.Client{Timeout: 12 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return Result{ID: "embeddings", Label: "Embeddings Probe", Status: "error", Detail: err.Error()}
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		return Result{ID: "embeddings", Label: "Embeddings Probe", Status: "error", Detail: fmt.Sprintf("HTTP %d from %s", resp.StatusCode, endpoint)}
+	}
+	var body struct {
+		Data []struct {
+			Embedding []float64 `json:"embedding"`
+		} `json:"data"`
+	}
+	_ = json.NewDecoder(resp.Body).Decode(&body)
+	dim := 0
+	if len(body.Data) > 0 {
+		dim = len(body.Data[0].Embedding)
+	}
+	return Result{ID: "embeddings", Label: "Embeddings Probe", Status: "ready", Detail: fmt.Sprintf("Model %s OK (detected %d dims)", model, dim)}
+}
+
+// WaitForReady polls GET /ready until HTTP 200 or context timeout.
+func WaitForReady(ctx context.Context, readyURL string, headerName, headerVal string) error {
+	client := &http.Client{Timeout: 5 * time.Second}
+	ticker := time.NewTicker(2 * time.Second)
+	defer ticker.Stop()
+
+	for {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, readyURL, nil)
+		if err == nil {
+			if headerName != "" && headerVal != "" {
+				req.Header.Set(headerName, headerVal)
+			}
+			resp, err := client.Do(req)
+			if err == nil {
+				_ = resp.Body.Close()
+				if resp.StatusCode == http.StatusOK {
+					return nil
+				}
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("timed out waiting for %s: %w", readyURL, ctx.Err())
+		case <-ticker.C:
+		}
+	}
+}

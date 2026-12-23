@@ -1,0 +1,57 @@
+version: 2
+
+project_name: remctl
+
+before:
+  hooks:
+    - make web-setup
+    - go mod tidy
+
+builds:
+  - id: remctl
+    main: ./cmd/remctl
+    binary: remctl
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w -X github.com/StarGazer-SI/star-cluster/internal/version.Version={{.Version}} -X github.com/StarGazer-SI/star-cluster/internal/version.Commit={{.ShortCommit}} -X github.com/StarGazer-SI/star-cluster/internal/version.BuildDate={{.Date}}
+
+archives:
+  - id: default
+    name_template: "{{ .Binary }}_{{ .Os }}_{{ .Arch }}"
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+
+nfpms:
+  - id: packages
+    package_name: remctl
+    vendor: StarGazer-SI
+    homepage: https://github.com/StarGazer-SI/star-cluster
+    maintainer: StarGazer-SI <ops@projectrem.dev>
+    description: Project Rem Star Cluster Deployment & Tier 0 Orchestrator
+    license: MIT
+    formats:
+      - deb
+      - rpm
+    bindir: /usr/local/bin
+    contents:
+      - src: packaging/linux/rem-cluster.service
+        dst: /lib/systemd/system/rem-cluster.service
+
+checksum:
+  name_template: checksums.txt
+
+release:
+  github:
+    owner: StarGazer-SI
+    name: star-cluster
+  draft: false
+  prerelease: auto

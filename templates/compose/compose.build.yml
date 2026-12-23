@@ -1,0 +1,29 @@
+# Star Cluster — Local Source Build Override (`remctl deploy --build`)
+# Assumes sibling repositories ../server (rem) and ../web_client (rem-web).
+
+services:
+  web:
+    build:
+      context: ${REM_WEB_BUILD_CONTEXT:-../web_client}
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ""
+    image: rem-web:local
+
+  api-blue:
+    build:
+      context: ${REM_SERVER_BUILD_CONTEXT:-../server}
+      dockerfile: Dockerfile
+      args:
+        PRELOAD_MODELS: ${REM_PRELOAD_MODELS:-false}
+        PRELOAD_DUCKDB_HTTPFS: "true"
+    image: rem-server:local
+
+  api-green:
+    image: rem-server:local
+
+  migrate:
+    image: rem-server:local
+
+  seed:
+    image: rem-server:local

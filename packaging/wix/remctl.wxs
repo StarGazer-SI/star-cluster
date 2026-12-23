@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package
+    Name="Project Rem (Star Cluster)"
+    Manufacturer="StarGazer-SI"
+    Version="$(var.ProductVersion)"
+    UpgradeCode="9F2E6B80-4D3E-4F12-A84B-5C1D2E9077A1"
+    Scope="perUser">
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Project Rem is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="ProjectRem" />
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ApplicationProgramsFolder" Name="Project Rem" />
+    </StandardDirectory>
+
+    <Feature Id="MainFeature" Title="Project Rem CLI &amp; Setup Control" Level="1">
+      <ComponentGroupRef Id="ProductComponents" />
+      <ComponentRef Id="ApplicationShortcut" />
+    </Feature>
+
+    <ComponentGroup Id="ProductComponents" Directory="INSTALLFOLDER">
+      <Component Id="RemctlBinary" Guid="A31D0F72-7C8E-4B11-8B35-6B5E92E1C412">
+        <File Id="RemctlExe" Source="$(var.RemctlBinaryPath)" KeyPath="yes" />
+        <Environment Id="PATH" Name="PATH" Value="[INSTALLFOLDER]" Permanent="no" Part="last" Action="set" System="no" />
+      </Component>
+    </ComponentGroup>
+
+    <Component Id="ApplicationShortcut" Directory="ApplicationProgramsFolder" Guid="B74A2E81-5E1F-49D2-9C7A-1A9E3C608D22">
+      <Shortcut
+        Id="SetupWizardShortcut"
+        Name="Project Rem Setup &amp; Control"
+        Description="Open Project Rem local Setup &amp; Configuration UI"
+        Target="[INSTALLFOLDER]remctl.exe"
+        Arguments="ui"
+        WorkingDirectory="INSTALLFOLDER" />
+      <RemoveFolder Id="CleanUpShortCut" Directory="ApplicationProgramsFolder" On="uninstall" />
+      <RegistryValue Root="HKCU" Key="Software\StarGazer-SI\ProjectRem" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <CustomAction
+      Id="LaunchSetupWizard"
+      FileRef="RemctlExe"
+      ExeCommand="init --web"
+      Return="asyncNoWait" />
+
+    <InstallExecuteSequence>
+      <Custom Action="LaunchSetupWizard" After="InstallFinalize" Condition="NOT Installed AND NOT REMOVE" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

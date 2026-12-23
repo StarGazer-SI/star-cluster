@@ -1,0 +1,16 @@
+[Unit]
+Description=Project Rem Star Cluster Orchestrator
+Documentation=https://github.com/StarGazer-SI/star-cluster
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/remctl --dir /opt/rem up --wait
+ExecStop=/usr/local/bin/remctl --dir /opt/rem down
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target

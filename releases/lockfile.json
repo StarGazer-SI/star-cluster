@@ -1,0 +1,43 @@
+{
+  "release_version": "0.1.0",
+  "manifest_schema_version": "1.0.0",
+  "released_at": "2026-12-23T00:00:00Z",
+  "images": {
+    "rem_slim": "ghcr.io/stargazer-si/rem:v0.1.0",
+    "rem_offline": "ghcr.io/stargazer-si/rem:v0.1.0-offline",
+    "rem_web": "ghcr.io/stargazer-si/rem-web:v0.1.0",
+    "caddy": "caddy:2.9-alpine",
+    "postgres": "postgres:16-alpine",
+    "redis": "redis:7-alpine",
+    "qdrant": "qdrant/qdrant:v1.13.2",
+    "minio": "minio/minio:RELEASE.2025-02-18T16-25-55Z",
+    "minio_mc": "minio/mc:RELEASE.2025-02-15T10-36-16Z",
+    "ollama": "ollama/ollama:0.6.2"
+  },
+  "curated_local_models": {
+    "high_vram": {
+      "label": "High VRAM / Unified Memory (>= 16 GB)",
+      "llm": "qwen2.5vl:7b",
+      "llm_size_gb": 6.0,
+      "embed": "nomic-embed-text",
+      "embed_size_gb": 0.27,
+      "embed_dim": 768
+    },
+    "medium_vram": {
+      "label": "Medium VRAM / RAM (8-15 GB)",
+      "llm": "gemma3:4b",
+      "llm_size_gb": 3.3,
+      "embed": "nomic-embed-text",
+      "embed_size_gb": 0.27,
+      "embed_dim": 768
+    },
+    "cpu_fallback": {
+      "label": "CPU-Only / Low RAM (< 8 GB)",
+      "llm": "gemma3:4b",
+      "llm_size_gb": 3.3,
+      "embed": "nomic-embed-text",
+      "embed_size_gb": 0.27,
+      "embed_dim": 768
+    }
+  }
+}

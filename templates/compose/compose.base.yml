@@ -1,0 +1,102 @@
+# Star Cluster — Core Application & Edge Compose Stack
+# Managed by remctl. Do not edit generated copies under ${REM_HOME}/compose/ directly;
+# edit ${REM_HOME}/rem.yaml and run `remctl deploy`.
+
+name: rem-cluster
+
+x-api-common: &api-common
+  image: ${REM_SERVER_IMAGE:-ghcr.io/stargazer-si/rem:v0.1.0}
+  env_file:
+    - path: ${REM_ENV_FILE:-../.env}
+      required: false
+  environment:
+    # remctl executes Alembic migrations in a dedicated one-shot container before slot boot
+    RUN_MIGRATIONS_ON_START: "false"
+    HOST: "0.0.0.0"
+    PORT: "8000"
+  volumes:
+    - rem_duckdb_data:/app/data
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  stop_grace_period: 35s
+  healthcheck:
+    test:
+      [
+        "CMD",
+        "python",
+        "-c",
+        "import os, urllib.request; port = os.getenv('PORT', '8000'); urllib.request.urlopen(f'http://127.0.0.1:{port}/health', timeout=3)",
+      ]
+    interval: 15s
+    timeout: 5s
+    retries: 5
+    start_period: 20s
+  networks:
+    - rem_network
+
+services:
+  caddy:
+    image: ${REM_CADDY_IMAGE:-caddy:2.9-alpine}
+    restart: unless-stopped
+    env_file:
+      - path: ${REM_ENV_FILE:-../.env}
+        required: false
+    ports:
+      - "${REM_HTTP_PORT:-80}:80"
+      - "${REM_HTTPS_PORT:-443}:443"
+      - "${REM_HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - ${REM_CADDY_DIR:-../caddy}:/etc/caddy:ro
+      - ${REM_RUN_DIR:-../run}:/var/run/caddy
+      - rem_caddy_data:/data
+      - rem_caddy_config:/config
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/health >/dev/null 2>&1 || exit 0"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - rem_network
+
+  web:
+    image: ${REM_WEB_IMAGE:-ghcr.io/stargazer-si/rem-web:v0.1.0}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    networks:
+      - rem_network
+
+  api-blue:
+    <<: *api-common
+    profiles: ["slot-blue"]
+    restart: unless-stopped
+
+  api-green:
+    <<: *api-common
+    profiles: ["slot-green"]
+    restart: unless-stopped
+
+  migrate:
+    <<: *api-common
+    profiles: ["jobs"]
+    restart: "no"
+    entrypoint: ["alembic", "upgrade", "head"]
+
+  seed:
+    <<: *api-common
+    profiles: ["jobs"]
+    restart: "no"
+    entrypoint: ["python", "alembic/seeds/run_seeds.py", "--type", "system"]
+
+volumes:
+  rem_caddy_data:
+  rem_caddy_config:
+  rem_duckdb_data:
+
+networks:
+  rem_network:
+    driver: bridge

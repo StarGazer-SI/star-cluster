@@ -1,0 +1,37 @@
+package rollout_test
+
+import (
+	"testing"
+
+	"github.com/StarGazer-SI/star-cluster/internal/config"
+	"github.com/StarGazer-SI/star-cluster/internal/rollout"
+)
+
+func TestSelectStrategyAdaptsToDuckDBBackend(t *testing.T) {
+	intent := config.DefaultIntent()
+	if got := rollout.SelectStrategy(intent); got != rollout.StrategyBlueGreen {
+		t.Fatalf("expected blue_green for default s3_parquet, got %s", got)
+	}
+
+	intent.Services.DuckDB.Backend = config.DuckDBLocal
+	if got := rollout.SelectStrategy(intent); got != rollout.StrategyDrainAndSwap {
+		t.Fatalf("expected drain_and_swap for local DuckDB file lock, got %s", got)
+	}
+
+	intent.Services.DuckDB.Backend = config.DuckDBMotherDuck
+	if got := rollout.SelectStrategy(intent); got != rollout.StrategyBlueGreen {
+		t.Fatalf("expected blue_green for motherduck, got %s", got)
+	}
+}
+
+func TestNextSlotAlternatesBlueAndGreen(t *testing.T) {
+	if rollout.NextSlot("") != "blue" {
+		t.Fatal("empty slot should advance to blue")
+	}
+	if rollout.NextSlot("blue") != "green" {
+		t.Fatal("blue should advance to green")
+	}
+	if rollout.NextSlot("green") != "blue" {
+		t.Fatal("green should advance to blue")
+	}
+}

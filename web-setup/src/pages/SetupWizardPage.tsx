@@ -1,0 +1,1379 @@
+import { useEffect, useMemo, useState } from 'react'
+import {
+  Activity,
+  AlertTriangle,
+  Cpu,
+  Database,
+  Download,
+  Globe,
+  HardDrive,
+  Lock,
+  Menu,
+  Play,
+  RefreshCw,
+  RotateCcw,
+  Save,
+  Shield,
+  Sliders,
+  Sparkles,
+  UserCheck,
+  X,
+} from 'lucide-react'
+import {
+  checkLocalModels,
+  fetchBootstrap,
+  runProbes,
+  saveIntent,
+  streamAction,
+} from '@/shared/api/opsClient'
+import type {
+  BackendMode,
+  ClusterIntent,
+  LocalModelStatus,
+  OpsBootstrapResponse,
+  ProbeResult,
+} from '@/shared/types/ops'
+import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
+import { StatusBadge } from '@/shared/ui/StatusBadge'
+
+type NavSection = 'host' | 'superadmin' | 'infra' | 'models' | 'tier0' | 'deploy'
+
+interface SetupWizardPageProps {
+  onOpenDownloadPage: () => void
+}
+
+const NAV_ITEMS: Array<{ id: NavSection; label: string; icon: typeof Globe }> = [
+  { id: 'host', label: 'Domain & Reboot', icon: Globe },
+  { id: 'superadmin', label: 'SuperAdmin', icon: UserCheck },
+  { id: 'infra', label: 'Infrastructure', icon: Database },
+  { id: 'models', label: 'Models & Vision', icon: Cpu },
+  { id: 'tier0', label: 'Advanced Tier 0', icon: Sliders },
+  { id: 'deploy', label: 'Verify & Deploy', icon: Play },
+]
+
+export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
+  const [bootstrap, setBootstrap] = useState<OpsBootstrapResponse | null>(null)
+  const [previewMode, setPreviewMode] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+
+  const [section, setSection] = useState<NavSection>('host')
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
+
+  const [intent, setIntent] = useState<ClusterIntent | null>(null)
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [feedback, setFeedback] = useState<{ tone: 'ready' | 'error' | 'pending'; text: string } | null>(null)
+
+  // Local model checking & explicit ask-before-download modal state
+  const [modelStatus, setModelStatus] = useState<LocalModelStatus | null>(null)
+  const [checkingModels, setCheckingModels] = useState(false)
+  const [modelDownloadModalOpen, setModelDownloadModalOpen] = useState(false)
+  const [pullingModels, setPullingModels] = useState(false)
+
+  // Index-bound unlock modal state
+  const [indexBoundUnlocked, setIndexBoundUnlocked] = useState(false)
+  const [indexBoundModalOpen, setIndexBoundModalOpen] = useState(false)
+
+  // Live probes & deploy stream
+  const [probes, setProbes] = useState<ProbeResult[]>([])
+  const [probing, setProbing] = useState(false)
+  const [deploying, setDeploying] = useState(false)
+  const [logs, setLogs] = useState<string[]>([])
+
+  const loadData = async () => {
+    setLoading(true)
+    setLoadError(null)
+    try {
+      const res = await fetchBootstrap()
+      setBootstrap(res.data)
+      setIntent(res.data.intent)
+      setPreviewMode(res.previewMode)
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Unable to connect to local orchestrator.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void loadData()
+  }, [])
+
+  const manifestGroups = useMemo(() => {
+    if (!bootstrap) return []
+    const map = new Map<string, { group: string; label: string; items: typeof bootstrap.manifest.tier0_env_vars }>()
+    for (const item of bootstrap.manifest.tier0_env_vars) {
+      const existing = map.get(item.group)
+      if (existing) {
+        existing.items.push(item)
+      } else {
+        map.set(item.group, { group: item.group, label: item.group_label, items: [item] })
+      }
+    }
+    return Array.from(map.values())
+  }, [bootstrap])
+
+  if (loading) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-surface-canvas p-6">
+        <div className="w-full max-w-md space-y-3 rounded-2xl border border-border-subtle bg-surface-elevated p-6">
+          <div className="h-5 w-40 animate-pulse rounded bg-surface-subtle" />
+          <div className="h-3.5 w-full animate-pulse rounded bg-surface-subtle" />
+          <div className="h-3.5 w-3/4 animate-pulse rounded bg-surface-subtle" />
+        </div>
+      </div>
+    )
+  }
+
+  if (loadError || !bootstrap || !intent) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-surface-canvas p-6">
+        <div className="w-full max-w-md rounded-2xl border border-border-subtle bg-surface-elevated p-6">
+          <StatusBadge status="error" label="Orchestrator unreachable" />
+          <h1 className="mt-3 font-serif text-xl font-medium text-ink-primary">
+            Unable to load setup state
+          </h1>
+          <p className="mt-1.5 text-sm text-ink-secondary">{loadError}</p>
+          <button
+            type="button"
+            onClick={() => void loadData()}
+            className="mt-4 min-h-11 rounded-lg bg-accent px-4 text-sm font-medium text-accent-ink hover:bg-accent-hover"
+          >
+            Retry Connection
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  const isLocalhost = intent.domain.trim() === '' || intent.domain.trim().toLowerCase() === 'localhost'
+  const superadminPasswordValid =
+    bootstrap.initialized ||
+    (intent.superadmin.password.length >= 12 && intent.superadmin.password === confirmPassword)
+
+  const updateServiceMode = (
+    svc: 'postgres' | 'redis' | 'qdrant' | 's3' | 'llm' | 'embeddings',
+    mode: BackendMode,
+  ) => {
+    setIntent((prev) => {
+      if (!prev) return prev
+      return {
+        ...prev,
+        services: {
+          ...prev.services,
+          [svc]: {
+            ...prev.services[svc],
+            mode,
+          },
+        },
+      }
+    })
+  }
+
+  const handleSaveConfig = async () => {
+    if (!bootstrap.initialized && !superadminPasswordValid) {
+      setFeedback({
+        tone: 'error',
+        text: 'Please set and confirm an initial SuperAdmin password (at least 12 characters).',
+      })
+      setSection('superadmin')
+      return
+    }
+    setSaving(true)
+    setFeedback(null)
+    try {
+      if (previewMode) {
+        setFeedback({
+          tone: 'pending',
+          text: 'Preview mode active — start this UI via `remctl ui` to write changes to your host.',
+        })
+      } else {
+        const res = await saveIntent(intent, indexBoundUnlocked)
+        setFeedback({ tone: 'ready', text: res.message || 'Configuration saved to host.' })
+      }
+    } catch (err) {
+      setFeedback({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Failed to save configuration.',
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleCheckLocalModels = async () => {
+    setCheckingModels(true)
+    setFeedback(null)
+    try {
+      if (previewMode) {
+        const missing = [
+          {
+            name: intent.services.llm.main_model || bootstrap.hardware.recommended_llm,
+            role: 'multimodal_llm' as const,
+            estimated_size_gb: bootstrap.hardware.recommended_llm_size_gb,
+          },
+          {
+            name: intent.services.embeddings.model || bootstrap.hardware.recommended_embed,
+            role: 'embedding' as const,
+            estimated_size_gb: bootstrap.hardware.recommended_embed_size_gb,
+          },
+        ]
+        setModelStatus({
+          ollama_reachable: true,
+          installed_models: [],
+          missing_models: missing,
+          hardware: bootstrap.hardware,
+        })
+        setModelDownloadModalOpen(true)
+        return
+      }
+      const status = await checkLocalModels(intent)
+      setModelStatus(status)
+      if (status.missing_models.length > 0) {
+        // Hard Rule (O6): Never auto-download missing models — explicitly ask user first!
+        setModelDownloadModalOpen(true)
+      } else {
+        setFeedback({
+          tone: 'ready',
+          text: 'All selected local Ollama models are already installed on this host.',
+        })
+      }
+    } catch (err) {
+      setFeedback({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Failed to inspect local Ollama models.',
+      })
+    } finally {
+      setCheckingModels(false)
+    }
+  }
+
+  const handleConfirmModelDownload = async () => {
+    if (!modelStatus) return
+    setPullingModels(true)
+    setLogs((prev) => [...prev, '[models] User confirmed download of missing Ollama models...'])
+    try {
+      if (previewMode) {
+        setLogs((prev) => [...prev, '[preview] Run via `remctl ui` to stream live Ollama pulls.'])
+      } else {
+        await streamAction(
+          '/api/ops/models/pull',
+          {
+            models: modelStatus.missing_models.map((m) => m.name),
+            confirmed: true,
+          },
+          (line) => setLogs((prev) => [...prev, line]),
+        )
+      }
+      setModelDownloadModalOpen(false)
+      setFeedback({ tone: 'ready', text: 'Requested local models downloaded and verified.' })
+    } catch (err) {
+      setFeedback({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Model download failed.',
+      })
+    } finally {
+      setPullingModels(false)
+    }
+  }
+
+  const handleRunProbes = async () => {
+    setProbing(true)
+    setFeedback(null)
+    try {
+      if (previewMode) {
+        setProbes([
+          { id: 'docker', label: 'Docker & Compose v2', status: 'ready', detail: 'Preview check OK' },
+          { id: 'postgres', label: 'PostgreSQL', status: 'ready', detail: 'Managed profile selected' },
+          { id: 'redis', label: 'Redis', status: 'ready', detail: 'Managed profile selected' },
+          { id: 'qdrant', label: 'Qdrant Vector Store', status: 'ready', detail: 'Managed profile selected' },
+          { id: 's3', label: 'Object Storage (MinIO / S3)', status: 'ready', detail: 's3_parquet ready' },
+          {
+            id: 'vision',
+            label: 'Multimodal Vision Probe',
+            status: 'pending',
+            detail: 'Connect via `remctl ui` to execute live 1x1 PNG vision probe.',
+          },
+        ])
+      } else {
+        const results = await runProbes(intent)
+        setProbes(results)
+      }
+    } catch (err) {
+      setFeedback({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Pre-flight check failed.',
+      })
+    } finally {
+      setProbing(false)
+    }
+  }
+
+  const handleDeploy = async () => {
+    setDeploying(true)
+    setLogs(['[deploy] Starting configuration validation and rollout...'])
+    try {
+      if (previewMode) {
+        setLogs((prev) => [
+          ...prev,
+          '[preview] Start via `remctl ui` or `remctl deploy` on the target host to execute live rollout.',
+        ])
+      } else {
+        await streamAction('/api/ops/deploy', { intent, force_reindex_ack: indexBoundUnlocked }, (line) => {
+          setLogs((prev) => [...prev, line])
+        })
+        await loadData()
+        setFeedback({ tone: 'ready', text: 'Deployment completed cleanly.' })
+      }
+    } catch (err) {
+      setFeedback({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Deployment failed.',
+      })
+    } finally {
+      setDeploying(false)
+    }
+  }
+
+  const handleRollback = async (snapshotId: string) => {
+    setDeploying(true)
+    setLogs([`[rollback] Restoring snapshot ${snapshotId}...`])
+    try {
+      await streamAction('/api/ops/rollback', { snapshot_id: snapshotId }, (line) => {
+        setLogs((prev) => [...prev, line])
+      })
+      await loadData()
+      setFeedback({ tone: 'ready', text: `Rolled back to snapshot ${snapshotId}.` })
+    } catch (err) {
+      setFeedback({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Rollback failed.',
+      })
+    } finally {
+      setDeploying(false)
+    }
+  }
+
+  const sidebarContent = (
+    <div className="flex h-full flex-col bg-surface-sidebar">
+      <div className="border-b border-border-subtle px-4 py-4">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <p className="font-serif text-lg font-medium text-ink-primary">Project Rem</p>
+            <p className="font-mono text-xs text-ink-muted">Deployment Control · v{bootstrap.version}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(false)}
+            aria-label="Close navigation menu"
+            className="flex h-11 w-11 items-center justify-center rounded-lg text-ink-secondary hover:bg-surface-hover md:hidden"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <StatusBadge
+            status={bootstrap.initialized ? 'ready' : 'pending'}
+            label={bootstrap.initialized ? `Active (${bootstrap.active_slot})` : 'Setup Required'}
+          />
+        </div>
+      </div>
+
+      <nav aria-label="Deployment sections" className="flex-1 space-y-1 overflow-y-auto p-2.5">
+        {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+          const active = section === id
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => {
+                setSection(id)
+                setMobileNavOpen(false)
+              }}
+              className={`min-h-11 flex w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium transition-colors ${
+                active
+                  ? 'bg-accent-soft text-accent'
+                  : 'text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary'
+              }`}
+            >
+              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{label}</span>
+            </button>
+          )
+        })}
+      </nav>
+
+      <div className="space-y-2 border-t border-border-subtle p-3">
+        <p className="truncate font-mono text-[11px] text-ink-muted" title={bootstrap.rem_home}>
+          Home: {bootstrap.rem_home}
+        </p>
+        <button
+          type="button"
+          onClick={onOpenDownloadPage}
+          className="min-h-11 flex w-full items-center justify-center gap-2 rounded-lg border border-border-strong bg-surface-elevated px-3 text-xs font-medium text-ink-primary hover:bg-surface-subtle"
+        >
+          <Download className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Installer Download Page</span>
+        </button>
+      </div>
+    </div>
+  )
+
+  return (
+    <div className="flex h-dvh min-h-dvh w-full overflow-hidden bg-surface-canvas text-ink-primary">
+      {/* Desktop persistent left rail (248px) */}
+      <aside className="hidden w-[248px] shrink-0 border-r border-border-subtle md:block">
+        {sidebarContent}
+      </aside>
+
+      {/* Mobile slide-over drawer */}
+      {mobileNavOpen ? (
+        <div className="fixed inset-0 z-40 flex bg-ink-primary/35 md:hidden overscroll-contain">
+          <div className="w-[272px] max-w-[85vw] border-r border-border-subtle">{sidebarContent}</div>
+          <button
+            type="button"
+            className="flex-1"
+            aria-label="Dismiss navigation drawer"
+            onClick={() => setMobileNavOpen(false)}
+          />
+        </div>
+      ) : null}
+
+      {/* Main workspace column */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Compact operational bar */}
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border-subtle bg-surface-elevated px-4 py-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Open navigation menu"
+              className="flex h-11 w-11 items-center justify-center rounded-lg border border-border-subtle text-ink-secondary hover:bg-surface-subtle md:hidden"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+            <div className="min-w-0">
+              <h1 className="truncate font-serif text-lg font-medium text-ink-primary">
+                {NAV_ITEMS.find((n) => n.id === section)?.label}
+              </h1>
+              <p className="truncate text-xs text-ink-muted">
+                Host infrastructure, secrets, and boot configuration
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleSaveConfig()}
+              disabled={saving}
+              className="min-h-11 inline-flex items-center gap-2 rounded-lg border border-border-strong bg-surface-elevated px-3.5 text-sm font-medium text-ink-primary hover:bg-surface-subtle active:bg-surface-hover disabled:opacity-50"
+            >
+              <Save className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">{saving ? 'Saving...' : 'Save Config'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSection('deploy')
+                void handleDeploy()
+              }}
+              disabled={deploying}
+              className="min-h-11 inline-flex items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-accent-ink hover:bg-accent-hover active:opacity-90 disabled:opacity-50"
+            >
+              <Play className="h-4 w-4" aria-hidden="true" />
+              <span>{deploying ? 'Deploying...' : 'Deploy'}</span>
+            </button>
+          </div>
+        </header>
+
+        {/* Scrollable canvas */}
+        <main className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6">
+          <div className="mx-auto max-w-4xl space-y-6">
+            {previewMode ? (
+              <div className="rounded-xl border border-status-pending/30 bg-status-pending-soft px-4 py-3 text-sm text-ink-primary">
+                <span className="font-medium text-status-pending">Standalone UI Preview:</span>{' '}
+                Launch via <code className="font-mono text-xs">remctl ui</code> on your host to
+                apply live configuration changes, run probes, and deploy containers.
+              </div>
+            ) : null}
+
+            {feedback ? (
+              <div
+                className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
+                  feedback.tone === 'ready'
+                    ? 'border-status-ready/30 bg-status-ready-soft text-ink-primary'
+                    : feedback.tone === 'error'
+                      ? 'border-status-error/30 bg-status-error-soft text-ink-primary'
+                      : 'border-status-pending/30 bg-status-pending-soft text-ink-primary'
+                }`}
+              >
+                <span>{feedback.text}</span>
+                <button
+                  type="button"
+                  onClick={() => setFeedback(null)}
+                  aria-label="Dismiss notification"
+                  className="text-ink-muted hover:text-ink-primary"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            ) : null}
+
+            {/* SECTION 1: Host, Domain & Reboot Recovery */}
+            {section === 'host' ? (
+              <section className="space-y-6 rounded-2xl border border-border-subtle bg-surface-elevated p-5 sm:p-6">
+                <div>
+                  <h2 className="text-base font-semibold text-ink-primary">
+                    Network Address &amp; Automatic HTTPS
+                  </h2>
+                  <p className="mt-1 text-sm text-ink-secondary">
+                    Use <code className="font-mono text-xs">localhost</code> for local testing, or
+                    enter a public domain for automatic Let&apos;s Encrypt HTTPS via Caddy.
+                  </p>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="block space-y-1.5">
+                    <span className="text-sm font-medium text-ink-primary">Primary Domain</span>
+                    <input
+                      type="text"
+                      value={intent.domain}
+                      onChange={(e) => setIntent({ ...intent, domain: e.target.value })}
+                      placeholder="localhost or rem.example.com"
+                      className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 text-sm text-ink-primary"
+                    />
+                  </label>
+
+                  <label className="block space-y-1.5">
+                    <span className="text-sm font-medium text-ink-primary">HTTP Port</span>
+                    <input
+                      type="number"
+                      value={intent.http_port}
+                      onChange={(e) =>
+                        setIntent({ ...intent, http_port: Number(e.target.value) || 80 })
+                      }
+                      className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-sm tabular-nums text-ink-primary"
+                    />
+                  </label>
+
+                  {!isLocalhost ? (
+                    <>
+                      <label className="block space-y-1.5">
+                        <span className="text-sm font-medium text-ink-primary">
+                          TLS Certificate Contact Email
+                        </span>
+                        <input
+                          type="email"
+                          value={intent.acme_email}
+                          onChange={(e) => setIntent({ ...intent, acme_email: e.target.value })}
+                          placeholder="ops@example.com"
+                          className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 text-sm text-ink-primary"
+                        />
+                      </label>
+                      <label className="block space-y-1.5">
+                        <span className="text-sm font-medium text-ink-primary">
+                          Storage Subdomain (Split-Horizon S3)
+                        </span>
+                        <input
+                          type="text"
+                          value={intent.minio_subdomain}
+                          onChange={(e) =>
+                            setIntent({ ...intent, minio_subdomain: e.target.value })
+                          }
+                          placeholder={`s3.${intent.domain}`}
+                          className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-sm text-ink-primary"
+                        />
+                      </label>
+                    </>
+                  ) : null}
+                </div>
+
+                <div className="border-t border-border-subtle pt-5">
+                  <label className="flex cursor-pointer items-start gap-3">
+                    <input
+                      type="checkbox"
+                      checked={intent.autostart}
+                      onChange={(e) => setIntent({ ...intent, autostart: e.target.checked })}
+                      className="mt-1 h-4 w-4 accent-[var(--rem-accent)]"
+                    />
+                    <div>
+                      <p className="text-sm font-medium text-ink-primary">
+                        Automatically recover after host reboot
+                      </p>
+                      <p className="mt-0.5 text-sm text-ink-secondary">
+                        Registers an OS startup service and persists the active Blue/Green slot to
+                        disk so Project Rem returns online automatically whenever the server restarts.
+                      </p>
+                    </div>
+                  </label>
+                </div>
+              </section>
+            ) : null}
+
+            {/* SECTION 2: Prompted SuperAdmin */}
+            {section === 'superadmin' ? (
+              <section className="space-y-5 rounded-2xl border border-border-subtle bg-surface-elevated p-5 sm:p-6">
+                <div>
+                  <h2 className="text-base font-semibold text-ink-primary">
+                    Initial SuperAdmin Account
+                  </h2>
+                  <p className="mt-1 text-sm text-ink-secondary">
+                    Choose the initial administrator account created during first boot. Internal
+                    signing keys and service passwords are generated automatically in restricted
+                    host storage.
+                  </p>
+                </div>
+
+                {bootstrap.initialized ? (
+                  <div className="rounded-xl border border-status-ready/30 bg-status-ready-soft p-4 text-sm text-ink-primary">
+                    Initial SuperAdmin account has already been seeded. Manage users inside Project
+                    Rem Admin Settings.
+                  </div>
+                ) : (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="block space-y-1.5">
+                      <span className="text-sm font-medium text-ink-primary">Username</span>
+                      <input
+                        type="text"
+                        value={intent.superadmin.username}
+                        onChange={(e) =>
+                          setIntent({
+                            ...intent,
+                            superadmin: { ...intent.superadmin, username: e.target.value },
+                          })
+                        }
+                        placeholder="admin"
+                        className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 text-sm text-ink-primary"
+                      />
+                    </label>
+                    <label className="block space-y-1.5">
+                      <span className="text-sm font-medium text-ink-primary">Email Address</span>
+                      <input
+                        type="email"
+                        value={intent.superadmin.email}
+                        onChange={(e) =>
+                          setIntent({
+                            ...intent,
+                            superadmin: { ...intent.superadmin, email: e.target.value },
+                          })
+                        }
+                        placeholder="admin@company.com"
+                        className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 text-sm text-ink-primary"
+                      />
+                    </label>
+                    <label className="block space-y-1.5">
+                      <span className="text-sm font-medium text-ink-primary">
+                        Password (min 12 characters)
+                      </span>
+                      <input
+                        type="password"
+                        value={intent.superadmin.password}
+                        onChange={(e) =>
+                          setIntent({
+                            ...intent,
+                            superadmin: { ...intent.superadmin, password: e.target.value },
+                          })
+                        }
+                        className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 text-sm text-ink-primary"
+                      />
+                    </label>
+                    <label className="block space-y-1.5">
+                      <span className="text-sm font-medium text-ink-primary">Confirm Password</span>
+                      <input
+                        type="password"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 text-sm text-ink-primary"
+                      />
+                    </label>
+                  </div>
+                )}
+              </section>
+            ) : null}
+
+            {/* SECTION 3: Granular Per-Service Infrastructure */}
+            {section === 'infra' ? (
+              <section className="space-y-4 rounded-2xl border border-border-subtle bg-surface-elevated p-5 sm:p-6">
+                <div>
+                  <h2 className="text-base font-semibold text-ink-primary">
+                    Infrastructure Services
+                  </h2>
+                  <p className="mt-1 text-sm text-ink-secondary">
+                    Choose <strong>Auto-Managed</strong> to provision a local container
+                    automatically, or <strong>External</strong> to connect your own cloud service.
+                  </p>
+                </div>
+
+                <div className="divide-y divide-border-subtle">
+                  {/* PostgreSQL */}
+                  <div className="py-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-semibold text-ink-primary">PostgreSQL</p>
+                        <p className="text-xs text-ink-secondary">
+                          Primary application database &amp; LangGraph checkpoint store
+                        </p>
+                      </div>
+                      <ModeToggle
+                        mode={intent.services.postgres.mode}
+                        onChange={(m) => updateServiceMode('postgres', m)}
+                      />
+                    </div>
+                    {intent.services.postgres.mode === 'external' ? (
+                      <input
+                        type="password"
+                        value={intent.services.postgres.external_url}
+                        onChange={(e) =>
+                          setIntent({
+                            ...intent,
+                            services: {
+                              ...intent.services,
+                              postgres: { ...intent.services.postgres, external_url: e.target.value },
+                            },
+                          })
+                        }
+                        placeholder="postgresql://user:pass@host:5432/dbname?sslmode=require"
+                        className="mt-3 min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
+                      />
+                    ) : null}
+                  </div>
+
+                  {/* Redis */}
+                  <div className="py-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-semibold text-ink-primary">Redis</p>
+                        <p className="text-xs text-ink-secondary">
+                          Session cache, SSE streams &amp; live runtime config sync
+                        </p>
+                      </div>
+                      <ModeToggle
+                        mode={intent.services.redis.mode}
+                        onChange={(m) => updateServiceMode('redis', m)}
+                      />
+                    </div>
+                    {intent.services.redis.mode === 'external' ? (
+                      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                        <input
+                          type="text"
+                          value={intent.services.redis.external_url}
+                          onChange={(e) =>
+                            setIntent({
+                              ...intent,
+                              services: {
+                                ...intent.services,
+                                redis: { ...intent.services.redis, external_url: e.target.value },
+                              },
+                            })
+                          }
+                          placeholder="rediss://host:6379/0"
+                          className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
+                        />
+                        <input
+                          type="password"
+                          value={intent.services.redis.key}
+                          onChange={(e) =>
+                            setIntent({
+                              ...intent,
+                              services: {
+                                ...intent.services,
+                                redis: { ...intent.services.redis, key: e.target.value },
+                              },
+                            })
+                          }
+                          placeholder="Optional Redis password"
+                          className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
+                        />
+                      </div>
+                    ) : null}
+                  </div>
+
+                  {/* Qdrant */}
+                  <div className="py-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-semibold text-ink-primary">Qdrant Vector Store</p>
+                        <p className="text-xs text-ink-secondary">
+                          Hybrid dense + BM25 sparse semantic retrieval
+                        </p>
+                      </div>
+                      <ModeToggle
+                        mode={intent.services.qdrant.mode}
+                        onChange={(m) => updateServiceMode('qdrant', m)}
+                      />
+                    </div>
+                    {intent.services.qdrant.mode === 'external' ? (
+                      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                        <input
+                          type="text"
+                          value={intent.services.qdrant.external_url}
+                          onChange={(e) =>
+                            setIntent({
+                              ...intent,
+                              services: {
+                                ...intent.services,
+                                qdrant: { ...intent.services.qdrant, external_url: e.target.value },
+                              },
+                            })
+                          }
+                          placeholder="https://<cluster>.cloud.qdrant.io:6333"
+                          className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
+                        />
+                        <input
+                          type="password"
+                          value={intent.services.qdrant.api_key}
+                          onChange={(e) =>
+                            setIntent({
+                              ...intent,
+                              services: {
+                                ...intent.services,
+                                qdrant: { ...intent.services.qdrant, api_key: e.target.value },
+                              },
+                            })
+                          }
+                          placeholder="Qdrant API Key"
+                          className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
+                        />
+                      </div>
+                    ) : null}
+                  </div>
+
+                  {/* Object Storage */}
+                  <div className="py-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-semibold text-ink-primary">
+                          Object Storage (MinIO / S3)
+                        </p>
+                        <p className="text-xs text-ink-secondary">
+                          Document uploads, image assets &amp; DuckDB Parquet tables
+                        </p>
+                      </div>
+                      <ModeToggle
+                        mode={intent.services.s3.mode}
+                        onChange={(m) => updateServiceMode('s3', m)}
+                      />
+                    </div>
+                    {intent.services.s3.mode === 'external' ? (
+                      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                        <input
+                          type="text"
+                          value={intent.services.s3.endpoint_url}
+                          onChange={(e) =>
+                            setIntent({
+                              ...intent,
+                              services: {
+                                ...intent.services,
+                                s3: { ...intent.services.s3, endpoint_url: e.target.value },
+                              },
+                            })
+                          }
+                          placeholder="S3 Endpoint URL (leave blank for native AWS)"
+                          className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
+                        />
+                        <input
+                          type="text"
+                          value={intent.services.s3.bucket}
+                          onChange={(e) =>
+                            setIntent({
+                              ...intent,
+                              services: {
+                                ...intent.services,
+                                s3: { ...intent.services.s3, bucket: e.target.value },
+                              },
+                            })
+                          }
+                          placeholder="Bucket name"
+                          className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
+                        />
+                      </div>
+                    ) : null}
+                  </div>
+
+                  {/* DuckDB Backend */}
+                  <div className="py-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-semibold text-ink-primary">
+                          DuckDB Tabular Backend
+                        </p>
+                        <p className="text-xs text-ink-secondary">
+                          <code className="font-mono">s3_parquet</code> avoids local file locks and
+                          enables zero-downtime Blue-Green swaps.
+                        </p>
+                      </div>
+                      <select
+                        aria-label="DuckDB backend"
+                        value={intent.services.duckdb.backend}
+                        onChange={(e) =>
+                          setIntent({
+                            ...intent,
+                            services: {
+                              ...intent.services,
+                              duckdb: {
+                                ...intent.services.duckdb,
+                                backend: e.target.value as 's3_parquet' | 'local' | 'motherduck',
+                              },
+                            },
+                          })
+                        }
+                        className="min-h-11 rounded-lg border border-border-strong bg-surface-canvas px-3 text-sm text-ink-primary"
+                      >
+                        <option value="s3_parquet">s3_parquet (Recommended — Zero-Downtime)</option>
+                        <option value="local">local (Single-file lock — ~3-5s restart swap)</option>
+                        <option value="motherduck">motherduck (Cloud)</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            ) : null}
+
+            {/* SECTION 4: Models & Ask-Before-Download Guard */}
+            {section === 'models' ? (
+              <section className="space-y-6 rounded-2xl border border-border-subtle bg-surface-elevated p-5 sm:p-6">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <h2 className="text-base font-semibold text-ink-primary">
+                      Unified Multimodal LLM &amp; Embeddings
+                    </h2>
+                    <p className="mt-1 text-sm text-ink-secondary">
+                      Project Rem uses one vision-capable model for chat, attachments, and PDF
+                      images. Local models are <strong>never</strong> downloaded without your
+                      explicit confirmation.
+                    </p>
+                  </div>
+                  <ModeToggle
+                    mode={intent.services.llm.mode}
+                    managedLabel="Local Ollama"
+                    externalLabel="Cloud / External API"
+                    onChange={(m) => {
+                      updateServiceMode('llm', m)
+                      updateServiceMode('embeddings', m)
+                    }}
+                  />
+                </div>
+
+                {/* Hardware summary strip */}
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface-sidebar px-4 py-3 text-xs text-ink-secondary">
+                  <div className="flex items-center gap-2">
+                    <HardDrive className="h-4 w-4 text-accent" aria-hidden="true" />
+                    <span>
+                      Detected hardware: <strong className="text-ink-primary">{bootstrap.hardware.gpu_name}</strong>{' '}
+                      (<span className="tabular-nums">{bootstrap.hardware.ram_gb} GB RAM</span>)
+                    </span>
+                  </div>
+                  <span className="font-mono text-ink-primary">
+                    Suggested: {bootstrap.hardware.recommended_llm} ({bootstrap.hardware.recommended_llm_size_gb} GB)
+                  </span>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {intent.services.llm.mode === 'external' ? (
+                    <>
+                      <label className="block space-y-1.5">
+                        <span className="text-sm font-medium text-ink-primary">
+                          LLM Provider Base URL
+                        </span>
+                        <input
+                          type="text"
+                          value={intent.services.llm.provider_url}
+                          onChange={(e) =>
+                            setIntent({
+                              ...intent,
+                              services: {
+                                ...intent.services,
+                                llm: { ...intent.services.llm, provider_url: e.target.value },
+                              },
+                            })
+                          }
+                          placeholder="https://api.openai.com/v1"
+                          className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
+                        />
+                      </label>
+                      <label className="block space-y-1.5">
+                        <span className="text-sm font-medium text-ink-primary">LLM API Key</span>
+                        <input
+                          type="password"
+                          value={intent.services.llm.api_key}
+                          onChange={(e) =>
+                            setIntent({
+                              ...intent,
+                              services: {
+                                ...intent.services,
+                                llm: { ...intent.services.llm, api_key: e.target.value },
+                              },
+                            })
+                          }
+                          placeholder="sk-..."
+                          className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
+                        />
+                      </label>
+                    </>
+                  ) : null}
+
+                  <label className="block space-y-1.5">
+                    <span className="text-sm font-medium text-ink-primary">
+                      Primary Vision-Capable Model
+                    </span>
+                    <input
+                      type="text"
+                      value={intent.services.llm.main_model}
+                      onChange={(e) =>
+                        setIntent({
+                          ...intent,
+                          services: {
+                            ...intent.services,
+                            llm: { ...intent.services.llm, main_model: e.target.value },
+                          },
+                        })
+                      }
+                      className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
+                    />
+                  </label>
+
+                  <label className="block space-y-1.5">
+                    <span className="flex items-center gap-1.5 text-sm font-medium text-ink-primary">
+                      <span>Embedding Model</span>
+                      {bootstrap.initialized && !indexBoundUnlocked ? (
+                        <Lock className="h-3.5 w-3.5 text-status-pending" aria-hidden="true" />
+                      ) : null}
+                    </span>
+                    <input
+                      type="text"
+                      disabled={bootstrap.initialized && !indexBoundUnlocked}
+                      value={intent.services.embeddings.model}
+                      onChange={(e) =>
+                        setIntent({
+                          ...intent,
+                          services: {
+                            ...intent.services,
+                            embeddings: { ...intent.services.embeddings, model: e.target.value },
+                          },
+                        })
+                      }
+                      className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary disabled:opacity-60"
+                    />
+                  </label>
+                </div>
+
+                {intent.services.llm.mode === 'managed' ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-4">
+                    <p className="text-sm text-ink-secondary">
+                      Check whether these models are already present in Ollama before deploying.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void handleCheckLocalModels()}
+                      disabled={checkingModels}
+                      className="min-h-11 inline-flex items-center gap-2 rounded-lg border border-border-strong bg-surface-elevated px-4 text-sm font-medium text-ink-primary hover:bg-surface-subtle"
+                    >
+                      <Sparkles className="h-4 w-4 text-accent" aria-hidden="true" />
+                      <span>{checkingModels ? 'Checking Ollama...' : 'Check Local Models'}</span>
+                    </button>
+                  </div>
+                ) : null}
+              </section>
+            ) : null}
+
+            {/* SECTION 5: Advanced Tier 0 Manifest Editor */}
+            {section === 'tier0' ? (
+              <section className="space-y-5 rounded-2xl border border-border-subtle bg-surface-elevated p-5 sm:p-6">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-semibold text-ink-primary">
+                      Advanced Infrastructure Configuration
+                    </h2>
+                    <p className="mt-1 text-sm text-ink-secondary">
+                      Generated dynamically from the server manifest (v{bootstrap.manifest.schema_version}).
+                      AI retrieval weights, budgets, and thresholds are tuned live inside Project
+                      Rem Admin Settings and are intentionally excluded here.
+                    </p>
+                  </div>
+                  {bootstrap.initialized && !indexBoundUnlocked ? (
+                    <button
+                      type="button"
+                      onClick={() => setIndexBoundModalOpen(true)}
+                      className="min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-status-pending/40 bg-status-pending-soft px-3.5 text-xs font-medium text-status-pending hover:opacity-90"
+                    >
+                      <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Unlock Index-Bound Fields</span>
+                    </button>
+                  ) : null}
+                </div>
+
+                <div className="space-y-6">
+                  {manifestGroups.map((grp) => (
+                    <div key={grp.group} className="border-t border-border-subtle pt-4">
+                      <h3 className="text-sm font-semibold text-ink-primary">{grp.label}</h3>
+                      <div className="mt-3 divide-y divide-border-subtle">
+                        {grp.items.map((field) => {
+                          const locked = field.index_bound && bootstrap.initialized && !indexBoundUnlocked
+                          const currentVal =
+                            intent.tier0_overrides[field.env_var] ??
+                            (field.default != null ? String(field.default) : '')
+                          return (
+                            <div
+                              key={field.env_var}
+                              className="grid gap-3 py-3 sm:grid-cols-12 sm:items-center"
+                            >
+                              <div className="sm:col-span-6">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-sm font-medium text-ink-primary">
+                                    {field.label}
+                                  </span>
+                                  {field.bridged_to_tier1 ? (
+                                    <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent">
+                                      Live in Admin UI
+                                    </span>
+                                  ) : null}
+                                  {field.index_bound ? (
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-status-pending-soft px-2 py-0.5 text-[11px] font-medium text-status-pending">
+                                      <Lock className="h-3 w-3" aria-hidden="true" />
+                                      Index-Bound
+                                    </span>
+                                  ) : null}
+                                </div>
+                                <p className="mt-0.5 font-mono text-[11px] text-ink-muted">
+                                  {field.env_var}
+                                </p>
+                                <p className="mt-0.5 text-xs text-ink-secondary">
+                                  {field.description}
+                                </p>
+                              </div>
+                              <div className="sm:col-span-6">
+                                <input
+                                  type={field.is_secret ? 'password' : 'text'}
+                                  disabled={locked}
+                                  value={currentVal}
+                                  placeholder={field.is_secret ? '••••••••' : 'Default'}
+                                  onChange={(e) =>
+                                    setIntent({
+                                      ...intent,
+                                      tier0_overrides: {
+                                        ...intent.tier0_overrides,
+                                        [field.env_var]: e.target.value,
+                                      },
+                                    })
+                                  }
+                                  className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary disabled:opacity-60"
+                                />
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            ) : null}
+
+            {/* SECTION 6: Pre-Flight Probes, Deploy & Rollback */}
+            {section === 'deploy' ? (
+              <section className="space-y-5">
+                <div className="rounded-2xl border border-border-subtle bg-surface-elevated p-5 sm:p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-base font-semibold text-ink-primary">
+                        Pre-Flight Connectivity &amp; Vision Probes
+                      </h2>
+                      <p className="mt-1 text-sm text-ink-secondary">
+                        Verify database, cache, vector store, storage, and multimodal vision before
+                        switching live traffic.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleRunProbes()}
+                      disabled={probing}
+                      className="min-h-11 inline-flex items-center gap-2 rounded-lg border border-border-strong bg-surface-elevated px-4 text-sm font-medium text-ink-primary hover:bg-surface-subtle"
+                    >
+                      <RefreshCw className={`h-4 w-4 ${probing ? 'animate-spin' : ''}`} />
+                      <span>{probing ? 'Checking...' : 'Run Pre-Flight Check'}</span>
+                    </button>
+                  </div>
+
+                  {probes.length === 0 ? (
+                    <div className="mt-4 rounded-xl bg-surface-sidebar px-4 py-6 text-center text-sm text-ink-secondary">
+                      No checks run yet. Click <strong>Run Pre-Flight Check</strong> to verify all
+                      configured connections.
+                    </div>
+                  ) : (
+                    <ul className="mt-4 divide-y divide-border-subtle">
+                      {probes.map((probe) => (
+                        <li
+                          key={probe.id}
+                          className="flex flex-wrap items-center justify-between gap-2 py-3"
+                        >
+                          <div>
+                            <p className="text-sm font-medium text-ink-primary">{probe.label}</p>
+                            <p className="text-xs text-ink-secondary">{probe.detail}</p>
+                            {probe.remediation ? (
+                              <p className="mt-0.5 text-xs text-status-error">{probe.remediation}</p>
+                            ) : null}
+                          </div>
+                          <StatusBadge
+                            status={probe.status}
+                            label={
+                              probe.status === 'ready'
+                                ? 'Connected'
+                                : probe.status === 'error'
+                                  ? 'Action Needed'
+                                  : 'Pending'
+                            }
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                {/* Live Deploy Stream */}
+                <div className="rounded-2xl border border-border-subtle bg-surface-elevated p-5 sm:p-6">
+                  <div className="flex items-center gap-2">
+                    <Activity className="h-4 w-4 text-accent" aria-hidden="true" />
+                    <h2 className="text-base font-semibold text-ink-primary">Rollout Activity</h2>
+                  </div>
+                  <pre className="mt-3 max-h-64 overflow-auto rounded-xl border border-border-subtle bg-surface-sidebar p-3.5 font-mono text-xs leading-relaxed text-ink-primary">
+                    {logs.length > 0
+                      ? logs.join('\n')
+                      : 'Ready. Click Deploy to run migrations, seed your SuperAdmin account, and start Project Rem.'}
+                  </pre>
+                </div>
+
+                {/* Rollback Snapshots */}
+                {bootstrap.snapshots.length > 0 ? (
+                  <div className="rounded-2xl border border-border-subtle bg-surface-elevated p-5 sm:p-6">
+                    <div className="flex items-center gap-2">
+                      <Shield className="h-4 w-4 text-accent" aria-hidden="true" />
+                      <h2 className="text-base font-semibold text-ink-primary">
+                        Saved Configuration Snapshots
+                      </h2>
+                    </div>
+                    <ul className="mt-3 divide-y divide-border-subtle">
+                      {bootstrap.snapshots.map((snap) => (
+                        <li
+                          key={snap.id}
+                          className="flex flex-wrap items-center justify-between gap-3 py-3"
+                        >
+                          <div>
+                            <p className="font-mono text-xs font-medium text-ink-primary">
+                              {snap.id}
+                            </p>
+                            <p className="text-xs text-ink-secondary tabular-nums">
+                              v{snap.release_version} · Slot {snap.active_slot} · {snap.created_at}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => void handleRollback(snap.id)}
+                            disabled={deploying}
+                            className="min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-border-strong px-3 text-xs font-medium text-ink-primary hover:bg-surface-subtle"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Rollback</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </section>
+            ) : null}
+          </div>
+        </main>
+      </div>
+
+      {/* Explicit Ask-Before-Download Modal (O6 Hard Rule) */}
+      <ConfirmDialog
+        open={modelDownloadModalOpen}
+        title="Download Missing Local Models?"
+        description="The following local Ollama models are not installed on this host yet. Confirm if you would like to download them now, or cancel to pick an installed model or switch to a cloud provider."
+        confirmLabel={pullingModels ? 'Downloading...' : 'Download Models Now'}
+        cancelLabel="Not Now"
+        busy={pullingModels}
+        onConfirm={() => void handleConfirmModelDownload()}
+        onCancel={() => setModelDownloadModalOpen(false)}
+      >
+        {modelStatus ? (
+          <ul className="divide-y divide-border-subtle rounded-xl border border-border-subtle bg-surface-sidebar px-3.5">
+            {modelStatus.missing_models.map((m) => (
+              <li key={m.name} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                <div>
+                  <p className="font-mono text-xs font-medium text-ink-primary">{m.name}</p>
+                  <p className="text-xs text-ink-secondary">
+                    {m.role === 'multimodal_llm' ? 'Multimodal Vision LLM' : 'Dense Embedding Model'}
+                  </p>
+                </div>
+                <span className="font-mono text-xs text-ink-secondary tabular-nums">
+                  ~{m.estimated_size_gb.toFixed(2)} GB
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </ConfirmDialog>
+
+      {/* Index-Bound Danger Zone Confirmation Modal (D6 / O12) */}
+      <ConfirmDialog
+        open={indexBoundModalOpen}
+        title="Unlock Index-Bound Vector Settings?"
+        description="Changing embedding model, dimensions, sparse model, or Qdrant collection prefix after initial setup will mismatch existing indexed documents until collections are rebuilt."
+        confirmLabel="I Understand, Unlock Fields"
+        tone="danger"
+        onConfirm={() => {
+          setIndexBoundUnlocked(true)
+          setIndexBoundModalOpen(false)
+        }}
+        onCancel={() => setIndexBoundModalOpen(false)}
+      >
+        <div className="flex items-start gap-2.5 rounded-xl bg-status-error-soft p-3.5 text-xs text-ink-primary">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-status-error" aria-hidden="true" />
+          <span>
+            API key rotation does not require re-indexing. Only unlock if you intend to migrate or
+            re-index your vector collections.
+          </span>
+        </div>
+      </ConfirmDialog>
+    </div>
+  )
+}
+
+interface ModeToggleProps {
+  mode: BackendMode
+  managedLabel?: string
+  externalLabel?: string
+  onChange: (mode: BackendMode) => void
+}
+
+function ModeToggle({
+  mode,
+  managedLabel = 'Auto-Managed',
+  externalLabel = 'External',
+  onChange,
+}: ModeToggleProps) {
+  return (
+    <div className="inline-flex rounded-lg bg-surface-sidebar p-1">
+      {(['managed', 'external'] as const).map((val) => {
+        const active = mode === val
+        return (
+          <button
+            key={val}
+            type="button"
+            onClick={() => onChange(val)}
+            className={`min-h-9 rounded-md px-3 text-xs font-medium transition-colors ${
+              active
+                ? 'bg-surface-elevated text-accent shadow-[var(--shadow-elevated)]'
+                : 'text-ink-secondary hover:text-ink-primary'
+            }`}
+          >
+            {val === 'managed' ? managedLabel : externalLabel}
+          </button>
+        )
+      })}
+    </div>
+  )
+}

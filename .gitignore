@@ -222,3 +222,16 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Star Cluster (Go + Vite Setup UI + Local Secrets)
+bin/
+web-setup/node_modules/
+internal/webui/dist/*
+!internal/webui/dist/.gitkeep
+*.exe
+*.msi
+*.tar.zst
+secrets.json
+.env
+.agent/
+web-setup/dist/

@@ -1,0 +1,119 @@
+@import "tailwindcss";
+
+/* ============================================================================
+ * Rem Design System — Light-Only Nature / Ocean Semantic Tokens
+ * Aligned strictly with devops/.agent/skills/rem-design-system
+ * Sunlit sea-mist canvas + crisp coastal white panels + deep ocean cerulean
+ * ============================================================================ */
+
+:root {
+  color-scheme: light;
+
+  --rem-surface-canvas: #F4F8FA;
+  --rem-surface-elevated: #FFFFFF;
+  --rem-surface-sidebar: #EBF2F6;
+  --rem-surface-subtle: #E2ECF2;
+  --rem-surface-hover: #D8E6EE;
+
+  --rem-ink-primary: #0F2330;
+  --rem-ink-secondary: #415B6B;
+  --rem-ink-muted: #647E8E;
+
+  --rem-border-subtle: #D5E2EA;
+  --rem-border-strong: #B9CDD9;
+
+  --rem-accent: #0B6BCB;
+  --rem-accent-hover: #0856A6;
+  --rem-accent-soft: #E6F2FC;
+  --rem-accent-ink: #FFFFFF;
+
+  --rem-status-ready: #0E8A6A;
+  --rem-status-ready-soft: #E8F7F2;
+  --rem-status-pending: #B97209;
+  --rem-status-pending-soft: #FDF5E6;
+  --rem-status-error: #C8324B;
+  --rem-status-error-soft: #FDEEEF;
+  --rem-status-idle: #5C7484;
+  --rem-status-idle-soft: #EDF3F7;
+
+  --rem-shadow-elevated: 0 1px 2px oklch(0.25 0.04 235 / 0.06), 0 6px 18px oklch(0.25 0.04 235 / 0.05);
+  --rem-shadow-overlay: 0 8px 24px oklch(0.22 0.04 235 / 0.12), 0 18px 40px oklch(0.22 0.04 235 / 0.08);
+}
+
+@theme inline {
+  --color-surface-canvas: var(--rem-surface-canvas);
+  --color-surface-elevated: var(--rem-surface-elevated);
+  --color-surface-sidebar: var(--rem-surface-sidebar);
+  --color-surface-subtle: var(--rem-surface-subtle);
+  --color-surface-hover: var(--rem-surface-hover);
+
+  --color-ink-primary: var(--rem-ink-primary);
+  --color-ink-secondary: var(--rem-ink-secondary);
+  --color-ink-muted: var(--rem-ink-muted);
+
+  --color-border-subtle: var(--rem-border-subtle);
+  --color-border-strong: var(--rem-border-strong);
+
+  --color-accent: var(--rem-accent);
+  --color-accent-hover: var(--rem-accent-hover);
+  --color-accent-soft: var(--rem-accent-soft);
+  --color-accent-ink: var(--rem-accent-ink);
+
+  --color-status-ready: var(--rem-status-ready);
+  --color-status-ready-soft: var(--rem-status-ready-soft);
+  --color-status-pending: var(--rem-status-pending);
+  --color-status-pending-soft: var(--rem-status-pending-soft);
+  --color-status-error: var(--rem-status-error);
+  --color-status-error-soft: var(--rem-status-error-soft);
+  --color-status-idle: var(--rem-status-idle);
+  --color-status-idle-soft: var(--rem-status-idle-soft);
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, Cambria, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --shadow-elevated: var(--rem-shadow-elevated);
+  --shadow-overlay: var(--rem-shadow-overlay);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    min-height: 100dvh;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--rem-surface-canvas);
+    color: var(--rem-ink-primary);
+    font-family: var(--font-sans);
+    caret-color: var(--rem-accent);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  ::selection {
+    background-color: var(--rem-accent-soft);
+    color: var(--rem-ink-primary);
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--rem-accent);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

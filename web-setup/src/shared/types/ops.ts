@@ -1,0 +1,132 @@
+export type BackendMode = 'managed' | 'external'
+export type DuckDBBackend = 's3_parquet' | 'local' | 'motherduck'
+export type ProbeStatus = 'ready' | 'pending' | 'error' | 'idle'
+
+export interface Tier0FieldManifest {
+  env_var: string
+  label: string
+  group: string
+  group_label: string
+  type: string
+  default: unknown
+  is_secret: boolean
+  required_in_prod: boolean
+  index_bound: boolean
+  bridged_to_tier1: boolean
+  restart_required: boolean
+  description: string
+}
+
+export interface ConfigManifest {
+  schema_version: string
+  tier0_managed_by: string
+  tier0_env_vars: Tier0FieldManifest[]
+  tier_minus_1_excluded_env_vars: string[]
+}
+
+export interface SuperAdminDraft {
+  username: string
+  email: string
+  password: string
+}
+
+export interface ClusterIntent {
+  domain: string
+  http_port: number
+  https_port: number
+  acme_email: string
+  minio_subdomain: string
+  autostart: boolean
+  offline_mode: boolean
+  services: {
+    postgres: { mode: BackendMode; external_url: string }
+    redis: { mode: BackendMode; external_url: string; key: string }
+    qdrant: { mode: BackendMode; external_url: string; api_key: string }
+    s3: {
+      mode: BackendMode
+      endpoint_url: string
+      public_endpoint_url: string
+      bucket: string
+      region: string
+      access_key: string
+      secret_key: string
+    }
+    duckdb: {
+      backend: DuckDBBackend
+      motherduck_token: string
+    }
+    llm: {
+      mode: BackendMode
+      provider_url: string
+      api_key: string
+      main_model: string
+      router_model: string
+      image_delivery: 'auto' | 'base64' | 'presigned_url'
+    }
+    embeddings: {
+      mode: BackendMode
+      provider_url: string
+      api_key: string
+      model: string
+      dimensions: string
+    }
+    reranker: {
+      enabled: boolean
+      provider: string
+      provider_url: string
+      api_key: string
+      model: string
+    }
+  }
+  superadmin: SuperAdminDraft
+  tier0_overrides: Record<string, string>
+}
+
+export interface HardwareProfile {
+  gpu_name: string
+  vram_gb: number
+  ram_gb: number
+  tier: 'high_vram' | 'medium_vram' | 'cpu_fallback'
+  recommended_llm: string
+  recommended_llm_size_gb: number
+  recommended_embed: string
+  recommended_embed_size_gb: number
+  recommended_embed_dim: number
+}
+
+export interface LocalModelStatus {
+  ollama_reachable: boolean
+  installed_models: string[]
+  missing_models: Array<{
+    name: string
+    role: 'multimodal_llm' | 'embedding'
+    estimated_size_gb: number
+  }>
+  hardware: HardwareProfile
+}
+
+export interface ProbeResult {
+  id: string
+  label: string
+  status: ProbeStatus
+  detail: string
+  remediation?: string
+}
+
+export interface SnapshotSummary {
+  id: string
+  created_at: string
+  release_version: string
+  active_slot: 'blue' | 'green'
+}
+
+export interface OpsBootstrapResponse {
+  version: string
+  rem_home: string
+  initialized: boolean
+  active_slot: 'blue' | 'green' | 'none'
+  intent: ClusterIntent
+  manifest: ConfigManifest
+  hardware: HardwareProfile
+  snapshots: SnapshotSummary[]
+}

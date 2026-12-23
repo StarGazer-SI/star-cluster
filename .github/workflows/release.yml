@@ -1,0 +1,104 @@
+name: Release Star Cluster
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web-setup/package-lock.json
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+
+      - name: Build embedded Setup Web UI
+        working-directory: web-setup
+        run: |
+          npm ci
+          npm run build
+
+      - name: Run GoReleaser (binaries + .deb/.rpm + checksums)
+        uses: goreleaser/goreleaser-action@v6
+        with:
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  windows-msi:
+    needs: release
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web-setup/package-lock.json
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - name: Build Setup Web UI & remctl.exe
+        shell: pwsh
+        run: |
+          Push-Location web-setup
+          npm ci
+          npm run build
+          Pop-Location
+          go build -ldflags="-s -w" -o dist/remctl.exe ./cmd/remctl
+      - name: Build WiX v4 MSI installer
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 4.*
+          $ver = ("${{ github.ref_name }}" -replace '^v','').Split('-')[0]
+          if (-not ($ver -match '^\d+\.\d+\.\d+$')) { $ver = "0.1.0" }
+          wix build packaging/wix/remctl.wxs -d ProductVersion=$ver -d RemctlBinaryPath=dist/remctl.exe -o dist/ProjectRem-Setup-$ver-x64.msi
+      - name: Upload MSI to Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ github.ref_name }}" dist/ProjectRem-Setup-*.msi --clobber
+
+  macos-pkg:
+    needs: release
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web-setup/package-lock.json
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - name: Build Setup Web UI, remctl & macOS .pkg
+        run: |
+          (cd web-setup && npm ci && npm run build)
+          VER="${GITHUB_REF_NAME#v}"
+          mkdir -p pkgroot/usr/local/bin
+          GOOS=darwin GOARCH=arm64 go build -ldflags="-s -w" -o pkgroot/usr/local/bin/remctl ./cmd/remctl
+          chmod +x pkgroot/usr/local/bin/remctl
+          pkgbuild --root pkgroot --identifier com.stargazer.remctl --version "${VER:-0.1.0}" --install-location / "ProjectRem-Setup-${VER:-0.1.0}-arm64.pkg"
+      - name: Upload macOS .pkg to Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ github.ref_name }}" ProjectRem-Setup-*.pkg --clobber

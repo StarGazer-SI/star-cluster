@@ -1,0 +1,7 @@
+{
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/((?!install\\.sh|install\\.ps1|assets/).*)", "destination": "/index.html" }
+  ]
+}

@@ -1,0 +1,128 @@
+# Star Cluster — Granular Per-Service Managed Infrastructure Profiles
+# Each service activates independently when its mode in rem.yaml is `managed`.
+
+services:
+  postgres:
+    image: ${REM_POSTGRES_IMAGE:-postgres:16-alpine}
+    profiles: ["managed-postgres"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      POSTGRES_DB: ${POSTGRES_DB:-rem_app}
+    volumes:
+      - rem_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-rem_app}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - rem_network
+
+  redis:
+    image: ${REM_REDIS_IMAGE:-redis:7-alpine}
+    profiles: ["managed-redis"]
+    restart: unless-stopped
+    command:
+      - sh
+      - -c
+      - |
+        if [ -n "$$REDIS_KEY" ]; then
+          exec redis-server --appendonly yes --requirepass "$$REDIS_KEY"
+        else
+          exec redis-server --appendonly yes
+        fi
+    environment:
+      REDIS_KEY: ${REDIS_KEY:-}
+    volumes:
+      - rem_redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "if [ -n \"$$REDIS_KEY\" ]; then redis-cli -a \"$$REDIS_KEY\" ping; else redis-cli ping; fi"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - rem_network
+
+  qdrant:
+    image: ${REM_QDRANT_IMAGE:-qdrant/qdrant:v1.13.2}
+    profiles: ["managed-qdrant"]
+    restart: unless-stopped
+    volumes:
+      - rem_qdrant_data:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - rem_network
+
+  minio:
+    image: ${REM_MINIO_IMAGE:-minio/minio:RELEASE.2025-02-18T16-25-55Z}
+    profiles: ["managed-minio"]
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?MINIO_ROOT_USER must be set}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD must be set}
+    ports:
+      # Exposed directly only when running localhost mode (custom domains proxy https://s3.<domain> via Caddy)
+      - "${REM_MINIO_BIND:-127.0.0.1}:${MINIO_API_PORT:-9000}:9000"
+    volumes:
+      - rem_minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - rem_network
+
+  minio-init:
+    image: ${REM_MINIO_MC_IMAGE:-minio/mc:RELEASE.2025-02-15T10-36-16Z}
+    profiles: ["managed-minio"]
+    restart: "no"
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?MINIO_ROOT_USER must be set}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD must be set}
+      S3_BUCKET_NAME: ${S3_BUCKET_NAME:-project-storage}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        mc alias set local http://minio:9000 "$${MINIO_ROOT_USER}" "$${MINIO_ROOT_PASSWORD}" &&
+        mc mb --ignore-existing "local/$${S3_BUCKET_NAME}"
+    networks:
+      - rem_network
+
+  ollama:
+    image: ${REM_OLLAMA_IMAGE:-ollama/ollama:0.6.2}
+    profiles: ["managed-ollama"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${OLLAMA_PORT:-11434}:11434"
+    volumes:
+      - rem_ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - rem_network
+
+volumes:
+  rem_postgres_data:
+  rem_redis_data:
+  rem_qdrant_data:
+  rem_minio_data:
+  rem_ollama_data:

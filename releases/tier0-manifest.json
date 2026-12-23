@@ -1,0 +1,3666 @@
+{
+  "schema_version": "1.0.0",
+  "tier0_env_vars": [
+    {
+      "bridged_to_tier1": false,
+      "default": "rem_ai",
+      "description": "Application display name.",
+      "env_var": "APP_NAME",
+      "group": "core",
+      "group_label": "Core Application",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Application Name",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'str'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": "dev",
+      "description": "Runtime profile: dev | prod | test.",
+      "env_var": "ENVIRONMENT",
+      "group": "core",
+      "group_label": "Core Application",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Deployment Environment",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "typing.Literal['dev', 'prod', 'test']"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": true,
+      "description": "FastAPI debug flag (set false in prod).",
+      "env_var": "DEBUG",
+      "group": "core",
+      "group_label": "Core Application",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Debug Mode",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'bool'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": "INFO",
+      "description": "Loguru logging verbosity.",
+      "env_var": "LOG_LEVEL",
+      "group": "core",
+      "group_label": "Core Application",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Log Verbosity",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'str'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Comma-separated allowed dev origins.",
+      "env_var": "CORS_DEV_ORIGIN",
+      "group": "core",
+      "group_label": "Core Application",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Allowed Development Origins (CORS)",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "str | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Comma-separated allowed prod origins.",
+      "env_var": "CORS_PROD_ORIGIN",
+      "group": "core",
+      "group_label": "Core Application",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Allowed Production Origins (CORS)",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "str | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Swagger UI path override (blank disables in prod).",
+      "env_var": "API_DOCS_URL",
+      "group": "core",
+      "group_label": "Core Application",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Swagger API Docs Path",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "str | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "ReDoc path override (blank disables in prod).",
+      "env_var": "API_REDOC_URL",
+      "group": "core",
+      "group_label": "Core Application",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "ReDoc API Docs Path",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "str | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "OpenAPI JSON path override (blank disables in prod).",
+      "env_var": "OPENAPI_URL",
+      "group": "core",
+      "group_label": "Core Application",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "OpenAPI Schema Path",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "str | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Optional custom greetings wordlist path.",
+      "env_var": "GREETINGS_FILE_PATH",
+      "group": "core",
+      "group_label": "Core Application",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Custom Greetings File Path",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "str | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Optional JSON/YAML file to seed Tier 1 config on fresh installs (seed-if-absent).",
+      "env_var": "SYSTEM_CONFIG_SEED_PATH",
+      "group": "core",
+      "group_label": "Core Application",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Initial Configuration Seed File",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "str | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": 30,
+      "description": "Safety-net DB version polling interval in seconds for runtime config sync.",
+      "env_var": "SYSTEM_CONFIG_POLL_INTERVAL_SEC",
+      "group": "core",
+      "group_label": "Core Application",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Config Sync Poll Interval (Seconds)",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'int'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": true,
+      "description": "Enable Qdrant vector database client.",
+      "env_var": "ENABLE_QDRANT",
+      "group": "capabilities",
+      "group_label": "Enabled Services",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Enable Qdrant Vector Store",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'bool'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": true,
+      "description": "Enable S3-compatible object storage client.",
+      "env_var": "ENABLE_S3",
+      "group": "capabilities",
+      "group_label": "Enabled Services",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Enable Object Storage (S3)",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'bool'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": true,
+      "description": "Enable DuckDB tabular analytical store.",
+      "env_var": "ENABLE_DUCKDB",
+      "group": "capabilities",
+      "group_label": "Enabled Services",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Enable Tabular Analytics (DuckDB)",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'bool'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": true,
+      "description": "Enable Redis session/cache/PubSub client.",
+      "env_var": "ENABLE_REDIS",
+      "group": "capabilities",
+      "group_label": "Enabled Services",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Enable Redis Cache & Streams",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'bool'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": true,
+      "description": "Enable durable Postgres LangGraph checkpointer.",
+      "env_var": "ENABLE_LANGGRAPH_CHECKPOINTER",
+      "group": "capabilities",
+      "group_label": "Enabled Services",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Enable Durable Agent Checkpointing",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'bool'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": true,
+      "description": "Enable JWTValidator middleware enforcement.",
+      "env_var": "ENABLE_AUTH_MIDDLEWARE",
+      "group": "capabilities",
+      "group_label": "Enabled Services",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Enable Authentication Middleware",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'bool'>"
+    },
+    {
+      "bridged_to_tier1": true,
+      "default": true,
+      "description": "Initial web search capability toggle (bridged to Tier 1 features.toggles).",
+      "env_var": "ENABLE_WEB_SEARCH",
+      "group": "capabilities",
+      "group_label": "Enabled Services",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Enable Live Web Search (Startup Default)",
+      "required_in_prod": false,
+      "restart_required": false,
+      "type": "<class 'bool'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Optional shared-secret header name.",
+      "env_var": "SECRET_HEADER_NAME",
+      "group": "security",
+      "group_label": "Security & Authentication",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Gateway Shared-Secret Header Name",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "str | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Optional shared-secret header value.",
+      "env_var": "SECRET_HEADER_VALUE",
+      "group": "security",
+      "group_label": "Security & Authentication",
+      "index_bound": false,
+      "is_secret": true,
+      "label": "Gateway Shared-Secret Header Value",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "str | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Signing secret for access JWTs.",
+      "env_var": "ACCESS_JWT_SECRET_KEY",
+      "group": "security",
+      "group_label": "Security & Authentication",
+      "index_bound": false,
+      "is_secret": true,
+      "label": "Access Token Signing Secret",
+      "required_in_prod": true,
+      "restart_required": true,
+      "type": "str | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Signing secret for refresh JWTs.",
+      "env_var": "REFRESH_JWT_SECRET_KEY",
+      "group": "security",
+      "group_label": "Security & Authentication",
+      "index_bound": false,
+      "is_secret": true,
+      "label": "Refresh Token Signing Secret",
+      "required_in_prod": true,
+      "restart_required": true,
+      "type": "str | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Access token TTL in seconds.",
+      "env_var": "ACCESS_JWT_EXPIRY_SEC",
+      "group": "security",
+      "group_label": "Security & Authentication",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Access Token Lifetime (Seconds)",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "int | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Refresh token TTL in seconds.",
+      "env_var": "REFRESH_JWT_EXPIRY_SEC",
+      "group": "security",
+      "group_label": "Security & Authentication",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Refresh Token Lifetime (Seconds)",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "int | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "JWT signing algorithm (e.g., HS256).",
+      "env_var": "JWT_ALGORITHM",
+      "group": "security",
+      "group_label": "Security & Authentication",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "JWT Signing Algorithm",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "str | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": false,
+      "description": "Send Secure cookie attribute over HTTPS.",
+      "env_var": "COOKIE_SECURE",
+      "group": "security",
+      "group_label": "Security & Authentication",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "HTTPS-Only Secure Cookies",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'bool'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": "lax",
+      "description": "Cookie SameSite attribute: lax | strict | none.",
+      "env_var": "COOKIE_SAMESITE",
+      "group": "security",
+      "group_label": "Security & Authentication",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Cookie SameSite Policy",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "typing.Literal['lax', 'strict', 'none']"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": "superadmin1",
+      "description": "Initial bootstrap superadmin username.",
+      "env_var": "SEED_SUPERADMIN_USERNAME",
+      "group": "security",
+      "group_label": "Security & Authentication",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Bootstrap Super Admin Username",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'str'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": "admin@system.local",
+      "description": "Initial bootstrap superadmin email.",
+      "env_var": "SEED_SUPERADMIN_EMAIL",
+      "group": "security",
+      "group_label": "Security & Authentication",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Bootstrap Super Admin Email",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'str'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Initial bootstrap superadmin password.",
+      "env_var": "SEED_SUPERADMIN_PASSWORD",
+      "group": "security",
+      "group_label": "Security & Authentication",
+      "index_bound": false,
+      "is_secret": true,
+      "label": "Bootstrap Super Admin Password",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'str'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Master Fernet/envelope key encrypting user MCP credentials.",
+      "env_var": "MCP_CREDENTIAL_ENCRYPTION_KEY",
+      "group": "security",
+      "group_label": "Security & Authentication",
+      "index_bound": false,
+      "is_secret": true,
+      "label": "Tool Credential Encryption Key",
+      "required_in_prod": true,
+      "restart_required": true,
+      "type": "pydantic.types.SecretStr | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": "v1",
+      "description": "Active credential encryption key version.",
+      "env_var": "MCP_CREDENTIAL_KEY_VERSION",
+      "group": "security",
+      "group_label": "Security & Authentication",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Tool Credential Key Version",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'str'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": "",
+      "description": "Comma-separated SSRF allowlist for MCP servers.",
+      "env_var": "MCP_SSRF_ALLOWED_HOSTS",
+      "group": "security",
+      "group_label": "Security & Authentication",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Allowed Internal Tool Hosts (SSRF Allowlist)",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'str'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": "mcp_tools_catalog",
+      "description": "Shared Qdrant collection name for MCP tool catalog.",
+      "env_var": "MCP_TOOLS_COLLECTION_NAME",
+      "group": "mcp",
+      "group_label": "Tool Registry",
+      "index_bound": true,
+      "is_secret": false,
+      "label": "Tool Catalog Vector Collection",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'str'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": "https://api.openai.com/v1",
+      "description": "OpenAI-compatible base URL for unified multimodal LLM (and optional router model).",
+      "env_var": "LLM_PROVIDER_URL",
+      "group": "llm",
+      "group_label": "AI Model Provider",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "AI Model Provider Endpoint URL",
+      "required_in_prod": true,
+      "restart_required": true,
+      "type": "<class 'str'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Provider API key (leave blank for keyless local Ollama/vLLM/llama.cpp; setting disables local auto-detection).",
+      "env_var": "LLM_API_KEY",
+      "group": "llm",
+      "group_label": "AI Model Provider",
+      "index_bound": false,
+      "is_secret": true,
+      "label": "AI Model Provider API Key",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "pydantic.types.SecretStr | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Optional auth enforcement override (blank auto-detects cloud hosts).",
+      "env_var": "LLM_AUTH_REQUIRED",
+      "group": "llm",
+      "group_label": "AI Model Provider",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Require AI Provider Authentication",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "bool | None"
+    },
+    {
+      "bridged_to_tier1": true,
+      "default": "gpt-4o-mini",
+      "description": "Initial unified multimodal (vision-capable) primary model ID (bridged to Tier 1 models.active).",
+      "env_var": "MAIN_LLM_MODEL_NAME",
+      "group": "llm",
+      "group_label": "AI Model Provider",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Default Primary AI Model (Vision)",
+      "required_in_prod": false,
+      "restart_required": false,
+      "type": "<class 'str'>"
+    },
+    {
+      "bridged_to_tier1": true,
+      "default": null,
+      "description": "Optional fast text model for routing (bridged to Tier 1 models.active).",
+      "env_var": "ROUTER_LLM_MODEL_NAME",
+      "group": "llm",
+      "group_label": "AI Model Provider",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Default Fast Routing Model",
+      "required_in_prod": false,
+      "restart_required": false,
+      "type": "str | None"
+    },
+    {
+      "bridged_to_tier1": true,
+      "default": null,
+      "description": "Optional reasoning_effort default (bridged to Tier 1 models.active).",
+      "env_var": "LLM_REASONING_EFFORT",
+      "group": "llm",
+      "group_label": "AI Model Provider",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Default Reasoning Effort",
+      "required_in_prod": false,
+      "restart_required": false,
+      "type": "typing.Optional[typing.Literal['none', 'minimal', 'low', 'medium', 'high']]"
+    },
+    {
+      "bridged_to_tier1": true,
+      "default": "auto",
+      "description": "Image delivery mode: auto | base64 | presigned_url (bridged to Tier 1 models.active).",
+      "env_var": "LLM_IMAGE_DELIVERY",
+      "group": "llm",
+      "group_label": "AI Model Provider",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Default Image Delivery Mode",
+      "required_in_prod": false,
+      "restart_required": false,
+      "type": "typing.Literal['auto', 'base64', 'presigned_url']"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": false,
+      "description": "When true, runs a 1x1 PNG multimodal probe during startup to assert vision support.",
+      "env_var": "LLM_VALIDATE_VISION_ON_STARTUP",
+      "group": "llm",
+      "group_label": "AI Model Provider",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Verify Model Vision Support on Startup",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'bool'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": "https://api.openai.com/v1",
+      "description": "OpenAI-compatible embedding provider base URL.",
+      "env_var": "EMBEDDING_MODEL_PROVIDER_URL",
+      "group": "embeddings",
+      "group_label": "Embeddings & Vector Index",
+      "index_bound": true,
+      "is_secret": false,
+      "label": "Embedding Provider Endpoint URL",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'str'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Embedding provider API key.",
+      "env_var": "EMBEDDING_MODEL_API_KEY",
+      "group": "embeddings",
+      "group_label": "Embeddings & Vector Index",
+      "index_bound": true,
+      "is_secret": true,
+      "label": "Embedding Provider API Key",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "pydantic.types.SecretStr | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Embedding auth override.",
+      "env_var": "EMBEDDING_AUTH_REQUIRED",
+      "group": "embeddings",
+      "group_label": "Embeddings & Vector Index",
+      "index_bound": true,
+      "is_secret": false,
+      "label": "Require Embedding Authentication",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "bool | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": "text-embedding-3-small",
+      "description": "Dense embedding model ID (locked in Tier 0; changing requires vector re-indexing).",
+      "env_var": "EMBEDDING_MODEL_NAME",
+      "group": "embeddings",
+      "group_label": "Embeddings & Vector Index",
+      "index_bound": true,
+      "is_secret": false,
+      "label": "Embedding Model ID",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'str'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Expected embedding vector dimensions (locked in Tier 0; changing requires vector re-indexing).",
+      "env_var": "EMBEDDING_DIMENSIONS",
+      "group": "embeddings",
+      "group_label": "Embeddings & Vector Index",
+      "index_bound": true,
+      "is_secret": false,
+      "label": "Embedding Vector Dimensions",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "int | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": false,
+      "description": "Send Matryoshka dimensions parameter in embedding requests (locked in Tier 0).",
+      "env_var": "EMBEDDING_SEND_DIMENSIONS",
+      "group": "embeddings",
+      "group_label": "Embeddings & Vector Index",
+      "index_bound": true,
+      "is_secret": false,
+      "label": "Send Embedding Dimensions Parameter",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'bool'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": "openai_compatible",
+      "description": "Semantic chunking backend: openai_compatible | huggingface | disabled.",
+      "env_var": "SEMANTIC_CHUNKING_BACKEND",
+      "group": "rag_infra",
+      "group_label": "Document Processing",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Semantic Chunking Backend",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "typing.Literal['huggingface', 'openai_compatible', 'disabled']"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": "BAAI/bge-small-en-v1.5",
+      "description": "HuggingFace semantic chunking model ID.",
+      "env_var": "SEMANTIC_CHUNKING_MODEL",
+      "group": "rag_infra",
+      "group_label": "Document Processing",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Local Semantic Chunking Model",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'str'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": "cpu",
+      "description": "Device for local semantic chunking (cpu | cuda | mps).",
+      "env_var": "SEMANTIC_CHUNKING_DEVICE",
+      "group": "rag_infra",
+      "group_label": "Document Processing",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Local Semantic Chunking Device",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'str'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": "cl100k_base",
+      "description": "tiktoken encoding name.",
+      "env_var": "TOKENIZER_ENCODING",
+      "group": "rag_infra",
+      "group_label": "Document Processing",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Tokenizer Encoding",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'str'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Offline cache directory for tiktoken.",
+      "env_var": "TIKTOKEN_CACHE_DIR",
+      "group": "rag_infra",
+      "group_label": "Document Processing",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Offline Tokenizer Cache Directory",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "str | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": true,
+      "description": "Enable FastEmbed BM25 sparse vectors (locked in Tier 0; changing affects collection schema).",
+      "env_var": "SPARSE_ENABLED",
+      "group": "embeddings",
+      "group_label": "Embeddings & Vector Index",
+      "index_bound": true,
+      "is_secret": false,
+      "label": "Enable Keyword (BM25) Sparse Vectors",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'bool'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": "Qdrant/bm25",
+      "description": "FastEmbed sparse model ID (locked in Tier 0).",
+      "env_var": "SPARSE_MODEL_NAME",
+      "group": "embeddings",
+      "group_label": "Embeddings & Vector Index",
+      "index_bound": true,
+      "is_secret": false,
+      "label": "Keyword Sparse Vector Model",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'str'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Offline cache directory for FastEmbed.",
+      "env_var": "FASTEMBED_CACHE_PATH",
+      "group": "rag_infra",
+      "group_label": "Document Processing",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Offline Sparse Model Cache Directory",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "str | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Offline Docling model artifacts path.",
+      "env_var": "DOCLING_ARTIFACTS_PATH",
+      "group": "rag_infra",
+      "group_label": "Document Processing",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Offline PDF Parser Model Directory",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "str | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": true,
+      "description": "Enable Docling OCR for PDF parsing.",
+      "env_var": "DOCLING_OCR_ENABLED",
+      "group": "rag_infra",
+      "group_label": "Document Processing",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Enable PDF OCR Scanning",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'bool'>"
+    },
+    {
+      "bridged_to_tier1": true,
+      "default": true,
+      "description": "Initial reranker toggle (bridged to Tier 1 features.toggles).",
+      "env_var": "RERANKER_ENABLED",
+      "group": "reranker",
+      "group_label": "Reranker Provider",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Enable Search Reranker (Startup Default)",
+      "required_in_prod": false,
+      "restart_required": false,
+      "type": "<class 'bool'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": "litellm_rerank",
+      "description": "Reranker adapter: litellm_rerank | tei_http | local_cross_encoder | none.",
+      "env_var": "RERANKER_BACKEND",
+      "group": "reranker",
+      "group_label": "Reranker Provider",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Reranker Backend Adapter",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "typing.Literal['litellm_rerank', 'tei_http', 'local_cross_encoder', 'none']"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": "https://api.cohere.com/v1/rerank",
+      "description": "Reranker HTTP endpoint URL.",
+      "env_var": "RERANKER_MODEL_PROVIDER_URL",
+      "group": "reranker",
+      "group_label": "Reranker Provider",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Reranker Endpoint URL",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'str'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": "cohere",
+      "description": "LiteLLM reranker provider adapter name.",
+      "env_var": "RERANKER_PROVIDER",
+      "group": "reranker",
+      "group_label": "Reranker Provider",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Reranker Provider Name",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'str'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Reranker API key / Bearer token.",
+      "env_var": "RERANKER_MODEL_API_KEY",
+      "group": "reranker",
+      "group_label": "Reranker Provider",
+      "index_bound": false,
+      "is_secret": true,
+      "label": "Reranker API Key",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "pydantic.types.SecretStr | None"
+    },
+    {
+      "bridged_to_tier1": true,
+      "default": "rerank-v3.5",
+      "description": "Initial reranker model ID (bridged to Tier 1 models.active).",
+      "env_var": "RERANKER_MODEL_MODEL_NAME",
+      "group": "reranker",
+      "group_label": "Reranker Provider",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Default Reranker Model ID",
+      "required_in_prod": false,
+      "restart_required": false,
+      "type": "<class 'str'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": false,
+      "description": "Run two-anchor reranker calibration on boot.",
+      "env_var": "RERANKER_CALIBRATE_ON_STARTUP",
+      "group": "reranker",
+      "group_label": "Reranker Provider",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Calibrate Reranker on Startup",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'bool'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Primary PostgreSQL connection URL.",
+      "env_var": "DATABASE_URL",
+      "group": "postgres",
+      "group_label": "PostgreSQL Database",
+      "index_bound": false,
+      "is_secret": true,
+      "label": "PostgreSQL Connection URL",
+      "required_in_prod": true,
+      "restart_required": true,
+      "type": "str | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Isolated PostgreSQL URL when ENVIRONMENT=test.",
+      "env_var": "TEST_DATABASE_URL",
+      "group": "postgres",
+      "group_label": "PostgreSQL Database",
+      "index_bound": false,
+      "is_secret": true,
+      "label": "Test PostgreSQL Connection URL",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "str | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": false,
+      "description": "Disable asyncpg statement cache (PgBouncer).",
+      "env_var": "DB_DISABLE_PREPARED_STATEMENTS",
+      "group": "postgres",
+      "group_label": "PostgreSQL Database",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Disable Prepared Statements (PgBouncer)",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'bool'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": 300,
+      "description": "Session I/O throttling window in seconds.",
+      "env_var": "DB_IO_SESSION_THROTTLING_TIME_S",
+      "group": "postgres",
+      "group_label": "PostgreSQL Database",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Session Activity Write Throttle (Seconds)",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'int'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": 1,
+      "description": "LangGraph Postgres pool min size.",
+      "env_var": "LANGGRAPH_CHECKPOINTER_MIN_POOL_SIZE",
+      "group": "postgres",
+      "group_label": "PostgreSQL Database",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Checkpointer Pool Min Connections",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'int'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": 5,
+      "description": "LangGraph Postgres pool max size.",
+      "env_var": "LANGGRAPH_CHECKPOINTER_MAX_POOL_SIZE",
+      "group": "postgres",
+      "group_label": "PostgreSQL Database",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Checkpointer Pool Max Connections",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'int'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Qdrant API key.",
+      "env_var": "QDRANT_API_KEY",
+      "group": "qdrant",
+      "group_label": "Qdrant Vector Database",
+      "index_bound": false,
+      "is_secret": true,
+      "label": "Qdrant API Key",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "pydantic.types.SecretStr | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Remote Qdrant HTTP/HTTPS endpoint URL.",
+      "env_var": "QDRANT_CLUSTER_ENDPOINT",
+      "group": "qdrant",
+      "group_label": "Qdrant Vector Database",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Qdrant Endpoint URL",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "str | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Embedded Qdrant path or :memory:.",
+      "env_var": "QDRANT_LOCAL_PATH",
+      "group": "qdrant",
+      "group_label": "Qdrant Vector Database",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Local Embedded Qdrant Path",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "str | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": false,
+      "description": "Prefer gRPC transport for Qdrant.",
+      "env_var": "QDRANT_PREFER_GRPC",
+      "group": "qdrant",
+      "group_label": "Qdrant Vector Database",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Prefer Qdrant gRPC Transport",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'bool'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": "rem_ai",
+      "description": "Prefix for per-user physical Qdrant collections (locked in Tier 0).",
+      "env_var": "QDRANT_COLLECTION_PREFIX",
+      "group": "qdrant",
+      "group_label": "Qdrant Vector Database",
+      "index_bound": true,
+      "is_secret": false,
+      "label": "Vector Collection Prefix",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'str'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": "s3",
+      "description": "Boto3 service protocol name.",
+      "env_var": "S3_SERVICE_PROTOCOL",
+      "group": "s3",
+      "group_label": "Object Storage (S3)",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Object Storage Protocol",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'str'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": "http://127.0.0.1:9000",
+      "description": "Internal S3 endpoint URL (blank for native AWS S3).",
+      "env_var": "S3_ENDPOINT_URL",
+      "group": "s3",
+      "group_label": "Object Storage (S3)",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Internal Object Storage URL",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "str | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Split-horizon public S3 URL for browser presigned URLs.",
+      "env_var": "S3_PUBLIC_ENDPOINT_URL",
+      "group": "s3",
+      "group_label": "Object Storage (S3)",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Public Object Storage URL (Browser Links)",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "str | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": "auto",
+      "description": "S3 addressing style: auto | path | virtual.",
+      "env_var": "S3_ADDRESSING_STYLE",
+      "group": "s3",
+      "group_label": "Object Storage (S3)",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "S3 URL Addressing Style",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "typing.Literal['auto', 'path', 'virtual']"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "S3 access key ID (blank for IAM/IRSA).",
+      "env_var": "S3_ACCESS_KEY",
+      "group": "s3",
+      "group_label": "Object Storage (S3)",
+      "index_bound": false,
+      "is_secret": true,
+      "label": "S3 Access Key ID",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "pydantic.types.SecretStr | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "S3 secret access key (blank for IAM/IRSA).",
+      "env_var": "S3_SECRET_KEY",
+      "group": "s3",
+      "group_label": "Object Storage (S3)",
+      "index_bound": false,
+      "is_secret": true,
+      "label": "S3 Secret Access Key",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "pydantic.types.SecretStr | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": "project-storage",
+      "description": "Target S3 bucket name.",
+      "env_var": "S3_BUCKET_NAME",
+      "group": "s3",
+      "group_label": "Object Storage (S3)",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "S3 Storage Bucket Name",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'str'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": "local",
+      "description": "S3 bucket region.",
+      "env_var": "S3_REGION",
+      "group": "s3",
+      "group_label": "Object Storage (S3)",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "S3 Storage Region",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'str'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": true,
+      "description": "TLS verification: true | false | CA bundle path.",
+      "env_var": "S3_VERIFY_SSL",
+      "group": "s3",
+      "group_label": "Object Storage (S3)",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Verify S3 TLS Certificate",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "bool | str"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": false,
+      "description": "Auto-create missing S3 bucket on startup.",
+      "env_var": "S3_AUTO_CREATE_BUCKET",
+      "group": "s3",
+      "group_label": "Object Storage (S3)",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Auto-Create Storage Bucket on Startup",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'bool'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": 3600,
+      "description": "Presigned URL expiry in seconds.",
+      "env_var": "EXPIRES_IN",
+      "group": "s3",
+      "group_label": "Object Storage (S3)",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Signed File Link Expiry (Seconds)",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'int'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": "local",
+      "description": "Tabular store backend: local | s3_parquet | motherduck.",
+      "env_var": "DUCKDB_BACKEND",
+      "group": "duckdb",
+      "group_label": "Tabular Analytics (DuckDB)",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Tabular Store Backend",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "typing.Literal['local', 's3_parquet', 'motherduck']"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": "tabular_store.duckdb",
+      "description": "Local .duckdb file path or MotherDuck database name.",
+      "env_var": "DUCKDB_NAME",
+      "group": "duckdb",
+      "group_label": "Tabular Analytics (DuckDB)",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Tabular Store File / Database Name",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'str'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "MotherDuck authentication token.",
+      "env_var": "DUCKDB_MOTHERDUCK_TOKEN",
+      "group": "duckdb",
+      "group_label": "Tabular Analytics (DuckDB)",
+      "index_bound": false,
+      "is_secret": true,
+      "label": "MotherDuck Auth Token",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "pydantic.types.SecretStr | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": "rag/tabular",
+      "description": "S3 prefix for Parquet tabular exports.",
+      "env_var": "DUCKDB_S3_PARQUET_PREFIX",
+      "group": "duckdb",
+      "group_label": "Tabular Analytics (DuckDB)",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "S3 Parquet Folder Prefix",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'str'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Primary Redis URL (redis:// or rediss://).",
+      "env_var": "REDIS_URL",
+      "group": "redis",
+      "group_label": "Redis Cache & Pub/Sub",
+      "index_bound": false,
+      "is_secret": true,
+      "label": "Redis Connection URL",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "str | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Isolated Redis URL when ENVIRONMENT=test.",
+      "env_var": "TEST_REDIS_URL",
+      "group": "redis",
+      "group_label": "Redis Cache & Pub/Sub",
+      "index_bound": false,
+      "is_secret": true,
+      "label": "Test Redis Connection URL",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "str | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "Optional Redis password.",
+      "env_var": "REDIS_KEY",
+      "group": "redis",
+      "group_label": "Redis Cache & Pub/Sub",
+      "index_bound": false,
+      "is_secret": true,
+      "label": "Redis Password",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "pydantic.types.SecretStr | None"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": null,
+      "description": "TLS cert verification for rediss://: required | optional | none.",
+      "env_var": "REDIS_SSL_CERT_REQS",
+      "group": "redis",
+      "group_label": "Redis Cache & Pub/Sub",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Redis TLS Certificate Verification",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "typing.Optional[typing.Literal['required', 'optional', 'none']]"
+    }
+  ],
+  "tier0_managed_by": "orchestrator_env",
+  "tier1_sections": {
+    "agent.guardrails": {
+      "category": "Agents & Safety",
+      "description": "ReAct stagnation thresholds, recursion limits, HIL approval TTL, and adaptive MCP tool retrieval.",
+      "json_schema": {
+        "additionalProperties": false,
+        "description": "ReAct stagnation thresholds, recursion limits, HIL approval TTL, and adaptive MCP tool retrieval.",
+        "properties": {
+          "cowork_autosave_coalesce_sec": {
+            "default": 600,
+            "description": "Interval for grouping rapid collaborative document edits into one saved revision.",
+            "maximum": 86400,
+            "minimum": 10,
+            "title": "Co-Author Autosave Window",
+            "type": "integer",
+            "x-tag": "Co-Authoring",
+            "x-unit": "seconds"
+          },
+          "graph_recursion_limit": {
+            "default": 120,
+            "description": "Hard upper bound on LangGraph execution steps per agent run.",
+            "maximum": 500,
+            "minimum": 10,
+            "title": "Absolute Step Limit",
+            "type": "integer",
+            "x-tag": "Loop Protection",
+            "x-unit": "steps"
+          },
+          "hil_approval_ttl_sec": {
+            "default": 3600,
+            "description": "How long a pending human-in-the-loop approval remains valid before expiring.",
+            "maximum": 86400,
+            "minimum": 60,
+            "title": "Approval Request Expiration",
+            "type": "integer",
+            "x-tag": "Approvals",
+            "x-unit": "seconds"
+          },
+          "mcp_tool_bypass_threshold": {
+            "default": 3,
+            "description": "When a user has this many tools or fewer, bind them directly without vector search.",
+            "maximum": 50,
+            "minimum": 0,
+            "title": "Direct Tool Binding Limit",
+            "type": "integer",
+            "x-tag": "Tool Selection",
+            "x-unit": "tools"
+          },
+          "mcp_tool_recall_top_k": {
+            "default": 12,
+            "description": "Number of tool candidates fetched before reranking down to the final selection.",
+            "maximum": 100,
+            "minimum": 1,
+            "title": "Tool Candidate Pool Size",
+            "type": "integer",
+            "x-tag": "Tool Selection",
+            "x-unit": "tools"
+          },
+          "mcp_tool_retrieval_max_k": {
+            "default": 3,
+            "description": "Hard ceiling on tools bound per intent to keep prompts fast and accurate.",
+            "maximum": 30,
+            "minimum": 1,
+            "title": "Max Tools Selected per Intent",
+            "type": "integer",
+            "x-tag": "Tool Selection",
+            "x-unit": "tools"
+          },
+          "mcp_tool_retrieval_min_score": {
+            "default": 0.25,
+            "description": "Lowest relevance score required for an external tool to be selected.",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Minimum Tool Match Score",
+            "type": "number",
+            "x-tag": "Tool Selection"
+          },
+          "mcp_tool_token_budget": {
+            "default": 4000,
+            "description": "Maximum tokens allocated to tool definitions in a single turn.",
+            "maximum": 64000,
+            "minimum": 256,
+            "title": "Tool Schema Token Budget",
+            "type": "integer",
+            "x-tag": "Tool Selection",
+            "x-unit": "tokens"
+          },
+          "soft_cycle_checkpoint": {
+            "default": 12,
+            "description": "Agent cycles before pausing to let the user review progress and resume.",
+            "maximum": 100,
+            "minimum": 2,
+            "title": "Long-Run Pause Checkpoint",
+            "type": "integer",
+            "x-tag": "Loop Protection",
+            "x-unit": "cycles"
+          },
+          "stagnation_block_threshold": {
+            "default": 3,
+            "description": "Repeated identical tool calls that trigger a hard stop to prevent infinite loops.",
+            "maximum": 30,
+            "minimum": 2,
+            "title": "Repeat-Action Hard Stop Threshold",
+            "type": "integer",
+            "x-tag": "Loop Protection"
+          },
+          "stagnation_warn_threshold": {
+            "default": 2,
+            "description": "Repeated identical tool calls before the agent is warned to change strategy.",
+            "maximum": 20,
+            "minimum": 1,
+            "title": "Repeat-Action Warning Threshold",
+            "type": "integer",
+            "x-tag": "Loop Protection"
+          }
+        },
+        "title": "Agent Safety & Tool Limits",
+        "type": "object"
+      },
+      "label": "Agent Safety & Tool Limits",
+      "risk_tier": "STANDARD",
+      "section": "agent.guardrails",
+      "tags": [
+        "Guardrails",
+        "Approvals",
+        "Tools"
+      ],
+      "tier0_bridged_fields": {},
+      "tier_minus_1_defaults": {
+        "cowork_autosave_coalesce_sec": 600,
+        "graph_recursion_limit": 120,
+        "hil_approval_ttl_sec": 3600,
+        "mcp_tool_bypass_threshold": 3,
+        "mcp_tool_recall_top_k": 12,
+        "mcp_tool_retrieval_max_k": 3,
+        "mcp_tool_retrieval_min_score": 0.25,
+        "mcp_tool_token_budget": 4000,
+        "soft_cycle_checkpoint": 12,
+        "stagnation_block_threshold": 3,
+        "stagnation_warn_threshold": 2
+      }
+    },
+    "cache.ttls": {
+      "category": "Platform & Performance",
+      "description": "Redis cache TTLs, auth lockout windows, and real-time SSE/CoWork buffer limits.",
+      "json_schema": {
+        "additionalProperties": false,
+        "description": "Redis cache TTLs, auth lockout windows, and real-time SSE/CoWork buffer limits.",
+        "properties": {
+          "attachment_preview_cache_ttl_sec": {
+            "default": 900,
+            "description": "How long extracted chat attachment previews stay cached.",
+            "maximum": 86400,
+            "minimum": 30,
+            "title": "Attachment Preview Cache TTL",
+            "type": "integer",
+            "x-tag": "Cache",
+            "x-unit": "seconds"
+          },
+          "cowork_live_draft_flush_interval_sec": {
+            "default": 0.3,
+            "description": "Delay between flushing collaborative edits to the live draft snapshot.",
+            "maximum": 10.0,
+            "minimum": 0.05,
+            "title": "Co-Author Live Draft Flush Interval",
+            "type": "number",
+            "x-tag": "Co-Authoring",
+            "x-unit": "seconds"
+          },
+          "cowork_max_buffered_yjs_updates": {
+            "default": 128,
+            "description": "Maximum collaborative CRDT edit updates buffered before flushing.",
+            "maximum": 4096,
+            "minimum": 16,
+            "title": "Co-Author Realtime Update Buffer",
+            "type": "integer",
+            "x-tag": "Co-Authoring",
+            "x-unit": "updates"
+          },
+          "cowork_max_ws_binary_frame_bytes": {
+            "default": 2097152,
+            "description": "Largest binary sync frame accepted on collaborative editing WebSockets.",
+            "maximum": 20971520,
+            "minimum": 4096,
+            "title": "Co-Author Max WebSocket Frame",
+            "type": "integer",
+            "x-tag": "Co-Authoring",
+            "x-unit": "bytes"
+          },
+          "doc_manifest_cache_ttl_sec": {
+            "default": 3600,
+            "description": "How long per-user document outline manifests stay cached.",
+            "maximum": 86400,
+            "minimum": 60,
+            "title": "Document Outline Cache TTL",
+            "type": "integer",
+            "x-tag": "Cache",
+            "x-unit": "seconds"
+          },
+          "failed_login_max_attempts": {
+            "default": 5,
+            "description": "Consecutive failed sign-ins allowed before temporary lockout.",
+            "maximum": 50,
+            "minimum": 1,
+            "title": "Max Failed Login Attempts",
+            "type": "integer",
+            "x-tag": "Auth Security",
+            "x-unit": "attempts"
+          },
+          "failed_login_window_sec": {
+            "default": 900,
+            "description": "Time window during which failed login attempts are counted.",
+            "maximum": 86400,
+            "minimum": 60,
+            "title": "Failed Login Lockout Window",
+            "type": "integer",
+            "x-tag": "Auth Security",
+            "x-unit": "seconds"
+          },
+          "memory_hot_cache_ttl_sec": {
+            "default": 86400,
+            "description": "How long hot conversation memory stays cached in Redis.",
+            "maximum": 604800,
+            "minimum": 60,
+            "title": "Conversation Memory Cache TTL",
+            "type": "integer",
+            "x-tag": "Memory Cache",
+            "x-unit": "seconds"
+          },
+          "memory_write_lock_ttl_sec": {
+            "default": 30,
+            "description": "Safety expiration for distributed conversation memory write locks.",
+            "maximum": 600,
+            "minimum": 5,
+            "title": "Memory Write Lock Expiry",
+            "type": "integer",
+            "x-tag": "Memory Cache",
+            "x-unit": "seconds"
+          },
+          "sse_completed_retention_sec": {
+            "default": 300.0,
+            "description": "Seconds a finished run stays in local memory for late reconnecting clients.",
+            "maximum": 86400.0,
+            "minimum": 10.0,
+            "title": "Completed Run Buffer Retention",
+            "type": "number",
+            "x-tag": "Live Streaming",
+            "x-unit": "seconds"
+          },
+          "sse_heartbeat_sec": {
+            "default": 15.0,
+            "description": "Interval between SSE heartbeat pings to keep proxies from dropping idle connections.",
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Stream Keep-Alive Heartbeat",
+            "type": "number",
+            "x-tag": "Live Streaming",
+            "x-unit": "seconds"
+          },
+          "sse_max_in_memory_events": {
+            "default": 2000,
+            "description": "Maximum streaming events kept per active run for fast reconnect replay.",
+            "maximum": 50000,
+            "minimum": 100,
+            "title": "Live Stream In-Memory Event Buffer",
+            "type": "integer",
+            "x-tag": "Live Streaming",
+            "x-unit": "events"
+          },
+          "sse_redis_stream_maxlen": {
+            "default": 1000,
+            "description": "Maximum events retained in Redis Streams for multi-worker reconnects.",
+            "maximum": 50000,
+            "minimum": 100,
+            "title": "Redis Stream Max Events",
+            "type": "integer",
+            "x-tag": "Live Streaming",
+            "x-unit": "events"
+          },
+          "sse_redis_stream_ttl_sec": {
+            "default": 900,
+            "description": "How long stream replay history stays in Redis after completion.",
+            "maximum": 86400,
+            "minimum": 60,
+            "title": "Redis Stream Retention",
+            "type": "integer",
+            "x-tag": "Live Streaming",
+            "x-unit": "seconds"
+          }
+        },
+        "title": "Caching, Live Streams & Lockouts",
+        "type": "object"
+      },
+      "label": "Caching, Live Streams & Lockouts",
+      "risk_tier": "STANDARD",
+      "section": "cache.ttls",
+      "tags": [
+        "Cache",
+        "Streaming",
+        "Lockout"
+      ],
+      "tier0_bridged_fields": {},
+      "tier_minus_1_defaults": {
+        "attachment_preview_cache_ttl_sec": 900,
+        "cowork_live_draft_flush_interval_sec": 0.3,
+        "cowork_max_buffered_yjs_updates": 128,
+        "cowork_max_ws_binary_frame_bytes": 2097152,
+        "doc_manifest_cache_ttl_sec": 3600,
+        "failed_login_max_attempts": 5,
+        "failed_login_window_sec": 900,
+        "memory_hot_cache_ttl_sec": 86400,
+        "memory_write_lock_ttl_sec": 30,
+        "sse_completed_retention_sec": 300.0,
+        "sse_heartbeat_sec": 15.0,
+        "sse_max_in_memory_events": 2000,
+        "sse_redis_stream_maxlen": 1000,
+        "sse_redis_stream_ttl_sec": 900
+      }
+    },
+    "features.toggles": {
+      "category": "Features & Limits",
+      "description": "Runtime feature kill-switches, upload/attachment limits, and native web search controls.",
+      "json_schema": {
+        "additionalProperties": false,
+        "description": "Runtime feature kill-switches, upload/attachment limits, and native web search controls.",
+        "properties": {
+          "attachment_csv_full_max_rows": {
+            "default": 80,
+            "description": "Maximum rows included inline for small attached CSV files.",
+            "maximum": 2000,
+            "minimum": 1,
+            "title": "CSV Full Inline Row Limit",
+            "type": "integer",
+            "x-tag": "Chat Attachments",
+            "x-unit": "rows"
+          },
+          "attachment_csv_preview_max_rows": {
+            "default": 30,
+            "description": "Rows shown in quick previews of attached CSV files.",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "CSV Preview Row Limit",
+            "type": "integer",
+            "x-tag": "Chat Attachments",
+            "x-unit": "rows"
+          },
+          "attachment_inline_max_tokens": {
+            "default": 6000,
+            "description": "Total tokens of chat-attached documents injected directly into the prompt.",
+            "maximum": 128000,
+            "minimum": 256,
+            "title": "Inline Attachment Token Limit",
+            "type": "integer",
+            "x-tag": "Chat Attachments",
+            "x-unit": "tokens"
+          },
+          "attachment_max_image_bytes": {
+            "default": 10485760,
+            "description": "Largest image file size allowed for direct chat attachment inspection.",
+            "maximum": 52428800,
+            "minimum": 1024,
+            "title": "Maximum Attached Image Size",
+            "type": "integer",
+            "x-tag": "Chat Attachments",
+            "x-unit": "bytes"
+          },
+          "attachment_max_image_dimension": {
+            "default": 2048,
+            "description": "Maximum width or height (in pixels) before chat images are downscaled for vision models.",
+            "maximum": 8192,
+            "minimum": 256,
+            "title": "Max Attached Image Resolution",
+            "type": "integer",
+            "x-tag": "Chat Attachments",
+            "x-unit": "pixels"
+          },
+          "attachment_scanned_pdf_max_preview_pages": {
+            "default": 3,
+            "description": "Maximum pages rendered as images when previewing a scanned PDF attachment.",
+            "maximum": 20,
+            "minimum": 1,
+            "title": "Max Scanned PDF Preview Pages",
+            "type": "integer",
+            "x-tag": "Chat Attachments",
+            "x-unit": "pages"
+          },
+          "attachment_scanned_pdf_min_chars": {
+            "default": 40,
+            "description": "Pages with fewer extracted characters than this are treated as scanned images.",
+            "maximum": 2000,
+            "minimum": 0,
+            "title": "Scanned PDF Detection Threshold",
+            "type": "integer",
+            "x-tag": "Chat Attachments",
+            "x-unit": "characters"
+          },
+          "attachment_small_doc_inline_max_tokens": {
+            "default": 4000,
+            "description": "Documents below this token size are included in full rather than excerpted.",
+            "maximum": 128000,
+            "minimum": 256,
+            "title": "Small Document Full-Inline Limit",
+            "type": "integer",
+            "x-tag": "Chat Attachments",
+            "x-unit": "tokens"
+          },
+          "attachment_xlsx_max_sheets": {
+            "default": 4,
+            "description": "Maximum worksheet tabs sampled from an attached Excel workbook.",
+            "maximum": 50,
+            "minimum": 1,
+            "title": "Max Excel Sheets Previewed",
+            "type": "integer",
+            "x-tag": "Chat Attachments",
+            "x-unit": "sheets"
+          },
+          "attachment_xlsx_preview_max_rows": {
+            "default": 25,
+            "description": "Rows shown per sheet when previewing attached Excel spreadsheets.",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Excel Preview Row Limit",
+            "type": "integer",
+            "x-tag": "Chat Attachments",
+            "x-unit": "rows"
+          },
+          "crag_enabled": {
+            "default": true,
+            "description": "Automatically rewrite and re-run document searches when initial recall confidence is low.",
+            "title": "Enable Automatic Query Refinement",
+            "type": "boolean",
+            "x-tag": "Feature Flags"
+          },
+          "max_file_size_bytes": {
+            "default": 52428800,
+            "description": "Largest single file size accepted for document upload and ingestion.",
+            "maximum": 524288000,
+            "minimum": 1024,
+            "title": "Maximum File Upload Size",
+            "type": "integer",
+            "x-tag": "Uploads",
+            "x-unit": "bytes"
+          },
+          "reranker_enabled": {
+            "default": true,
+            "description": "Score and prune retrieved passages with the configured reranker for higher answer precision.",
+            "title": "Enable Search Reranking",
+            "type": "boolean",
+            "x-tag": "Feature Flags"
+          },
+          "web_offline_cooldown_sec": {
+            "default": 300,
+            "description": "Seconds to pause web search retries after network connectivity fails.",
+            "maximum": 86400,
+            "minimum": 0,
+            "title": "Offline Circuit-Breaker Cooldown",
+            "type": "integer",
+            "x-tag": "Web Search",
+            "x-unit": "seconds"
+          },
+          "web_request_timeout_sec": {
+            "default": 12.0,
+            "description": "Maximum wait time for public web searches and webpage downloads.",
+            "exclusiveMinimum": 0.0,
+            "maximum": 120.0,
+            "title": "Web Fetch Timeout",
+            "type": "number",
+            "x-tag": "Web Search",
+            "x-unit": "seconds"
+          },
+          "web_scrape_max_bytes": {
+            "default": 2000000,
+            "description": "Maximum raw HTTP response size downloaded when reading a webpage.",
+            "maximum": 20000000,
+            "minimum": 4096,
+            "title": "Max Webpage Download Size",
+            "type": "integer",
+            "x-tag": "Web Search",
+            "x-unit": "bytes"
+          },
+          "web_scrape_max_chars": {
+            "default": 12000,
+            "description": "Character ceiling for Markdown extracted from a scraped webpage.",
+            "maximum": 200000,
+            "minimum": 500,
+            "title": "Max Webpage Extracted Text",
+            "type": "integer",
+            "x-tag": "Web Search",
+            "x-unit": "characters"
+          },
+          "web_search_enabled": {
+            "default": true,
+            "description": "Allow agents to search public web pages and news when internal documents do not answer the question.",
+            "title": "Enable Live Web Search",
+            "type": "boolean",
+            "x-tag": "Feature Flags"
+          },
+          "web_search_region": {
+            "default": "wt-wt",
+            "description": "Region locale code for web search results (e.g., wt-wt for global, us-en, uk-en).",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Web Search Region",
+            "type": "string",
+            "x-tag": "Web Search"
+          },
+          "web_search_safesearch": {
+            "default": "moderate",
+            "description": "Content filtering level for public web searches (On, Moderate, or Off).",
+            "enum": [
+              "on",
+              "moderate",
+              "off"
+            ],
+            "title": "Web SafeSearch Filter",
+            "type": "string",
+            "x-tag": "Web Search"
+          }
+        },
+        "title": "Features, Uploads & Web Search",
+        "type": "object"
+      },
+      "label": "Features, Uploads & Web Search",
+      "risk_tier": "HIGH_IMPACT",
+      "section": "features.toggles",
+      "tags": [
+        "Feature Flags",
+        "Uploads",
+        "Web Search"
+      ],
+      "tier0_bridged_fields": {
+        "reranker_enabled": "RERANKER_ENABLED",
+        "web_search_enabled": "ENABLE_WEB_SEARCH"
+      },
+      "tier_minus_1_defaults": {
+        "attachment_csv_full_max_rows": 80,
+        "attachment_csv_preview_max_rows": 30,
+        "attachment_inline_max_tokens": 6000,
+        "attachment_max_image_bytes": 10485760,
+        "attachment_max_image_dimension": 2048,
+        "attachment_scanned_pdf_max_preview_pages": 3,
+        "attachment_scanned_pdf_min_chars": 40,
+        "attachment_small_doc_inline_max_tokens": 4000,
+        "attachment_xlsx_max_sheets": 4,
+        "attachment_xlsx_preview_max_rows": 25,
+        "crag_enabled": true,
+        "max_file_size_bytes": 52428800,
+        "reranker_enabled": true,
+        "web_offline_cooldown_sec": 300,
+        "web_request_timeout_sec": 12.0,
+        "web_scrape_max_bytes": 2000000,
+        "web_scrape_max_chars": 12000,
+        "web_search_enabled": true,
+        "web_search_region": "wt-wt",
+        "web_search_safesearch": "moderate"
+      }
+    },
+    "mcp.guardrails": {
+      "category": "Agents & Safety",
+      "description": "Input/output guardrail limits for built-in FastMCP SQL, vision, retrieval, and memory tools.",
+      "json_schema": {
+        "additionalProperties": false,
+        "description": "Input/output guardrail limits for built-in FastMCP SQL, vision, retrieval, and memory tools.",
+        "properties": {
+          "duckdb_max_query_length": {
+            "default": 4000,
+            "description": "Maximum allowed SQL string length for spreadsheet analytics queries.",
+            "maximum": 50000,
+            "minimum": 100,
+            "title": "SQL Query Max Character Length",
+            "type": "integer",
+            "x-tag": "SQL Analytics",
+            "x-unit": "characters"
+          },
+          "duckdb_max_rows": {
+            "default": 100,
+            "description": "Maximum rows a read-only analytical SQL query can return to the agent.",
+            "maximum": 5000,
+            "minimum": 1,
+            "title": "SQL Query Max Returned Rows",
+            "type": "integer",
+            "x-tag": "SQL Analytics",
+            "x-unit": "rows"
+          },
+          "memory_max_id_length": {
+            "default": 128,
+            "description": "Maximum identifier string length accepted by the turn-history lookup tool.",
+            "maximum": 512,
+            "minimum": 16,
+            "title": "Turn Reference Max Length",
+            "type": "integer",
+            "x-tag": "Memory Tool",
+            "x-unit": "characters"
+          },
+          "memory_max_turns": {
+            "default": 3,
+            "description": "Maximum historical conversation turns inspectable in a single call.",
+            "maximum": 20,
+            "minimum": 1,
+            "title": "Turn History Tool Max Turns",
+            "type": "integer",
+            "x-tag": "Memory Tool",
+            "x-unit": "turns"
+          },
+          "retrieval_max_query_length": {
+            "default": 500,
+            "description": "Maximum character length of a search query issued by the agent.",
+            "maximum": 5000,
+            "minimum": 32,
+            "title": "Document Search Tool Query Limit",
+            "type": "integer",
+            "x-tag": "Document Tool",
+            "x-unit": "characters"
+          },
+          "retrieval_max_top_k": {
+            "default": 6,
+            "description": "Maximum new chunks returned per agent-initiated document search call.",
+            "maximum": 50,
+            "minimum": 1,
+            "title": "Document Search Tool Max Results",
+            "type": "integer",
+            "x-tag": "Document Tool",
+            "x-unit": "chunks"
+          },
+          "vision_max_image_bytes": {
+            "default": 10485760,
+            "description": "Largest image payload size permitted by the image inspection tool.",
+            "maximum": 52428800,
+            "minimum": 1024,
+            "title": "Vision Tool Max Image Size",
+            "type": "integer",
+            "x-tag": "Vision Tool",
+            "x-unit": "bytes"
+          },
+          "vision_max_question_length": {
+            "default": 1000,
+            "description": "Maximum prompt length allowed when inspecting an image asset.",
+            "maximum": 10000,
+            "minimum": 50,
+            "title": "Vision Question Max Length",
+            "type": "integer",
+            "x-tag": "Vision Tool",
+            "x-unit": "characters"
+          },
+          "vision_max_tokens": {
+            "default": 500,
+            "description": "Maximum response tokens for a single visual inspection call.",
+            "maximum": 8192,
+            "minimum": 64,
+            "title": "Vision Inspection Max Tokens",
+            "type": "integer",
+            "x-tag": "Vision Tool",
+            "x-unit": "tokens"
+          },
+          "vision_timeout_sec": {
+            "default": 30.0,
+            "description": "Maximum time allowed for a visual inspection call.",
+            "exclusiveMinimum": 0.0,
+            "maximum": 300.0,
+            "title": "Vision Inspection Timeout",
+            "type": "number",
+            "x-tag": "Vision Tool",
+            "x-unit": "seconds"
+          }
+        },
+        "title": "Built-in Tool Safety Caps",
+        "type": "object"
+      },
+      "label": "Built-in Tool Safety Caps",
+      "risk_tier": "STANDARD",
+      "section": "mcp.guardrails",
+      "tags": [
+        "SQL",
+        "Vision",
+        "Tools"
+      ],
+      "tier0_bridged_fields": {},
+      "tier_minus_1_defaults": {
+        "duckdb_max_query_length": 4000,
+        "duckdb_max_rows": 100,
+        "memory_max_id_length": 128,
+        "memory_max_turns": 3,
+        "retrieval_max_query_length": 500,
+        "retrieval_max_top_k": 6,
+        "vision_max_image_bytes": 10485760,
+        "vision_max_question_length": 1000,
+        "vision_max_tokens": 500,
+        "vision_timeout_sec": 30.0
+      }
+    },
+    "memory.config": {
+      "category": "Agents & Safety",
+      "description": "Conversational memory topic drift hysteresis, pruning budgets, compaction thresholds, and summarizer settings.",
+      "json_schema": {
+        "$defs": {
+          "MemoryPruneBudgetConfig": {
+            "additionalProperties": false,
+            "properties": {
+              "max_k": {
+                "description": "Maximum items retained after pruning.",
+                "maximum": 50,
+                "minimum": 1,
+                "title": "Max Recalled Items",
+                "type": "integer"
+              },
+              "min_score": {
+                "description": "Lowest calibrated score (0.0 to 1.0) a passage must achieve to be kept.",
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "title": "Minimum Relevance Score",
+                "type": "number",
+                "x-tag": "Reranker Pruning"
+              },
+              "relative_ratio": {
+                "description": "Minimum fraction of the top result's score required for lower-ranked results to survive.",
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "title": "Relative Top-Match Cutoff Ratio",
+                "type": "number",
+                "x-tag": "Reranker Pruning"
+              },
+              "token_budget": {
+                "description": "Maximum tokens allocated for this memory tier.",
+                "maximum": 32000,
+                "minimum": 64,
+                "title": "Token Budget",
+                "type": "integer",
+                "x-unit": "tokens"
+              }
+            },
+            "required": [
+              "max_k",
+              "min_score",
+              "relative_ratio",
+              "token_budget"
+            ],
+            "title": "Memory Pruning Budget",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Conversational memory topic drift hysteresis, pruning budgets, compaction thresholds, and summarizer settings.",
+        "properties": {
+          "active_sticky_threshold": {
+            "default": 0.78,
+            "description": "Cosine similarity required to keep a new turn inside the active conversation topic.",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Stay-on-Topic Similarity Threshold",
+            "type": "number",
+            "x-tag": "Topic Tracking"
+          },
+          "cold_archive_turn_gap": {
+            "default": 50,
+            "description": "Turns of inactivity before an older topic is archived to cold storage.",
+            "maximum": 1000,
+            "minimum": 5,
+            "title": "Topic Archive Inactivity Gap",
+            "type": "integer",
+            "x-tag": "Compaction",
+            "x-unit": "turns"
+          },
+          "compaction_token_threshold": {
+            "default": 600,
+            "description": "Uncompacted token count that triggers background conversation summarization.",
+            "maximum": 16000,
+            "minimum": 200,
+            "title": "Summary Compaction Trigger",
+            "type": "integer",
+            "x-tag": "Compaction",
+            "x-unit": "tokens"
+          },
+          "dedup_threshold": {
+            "default": 0.85,
+            "description": "Similarity cutoff for merging duplicate facts in conversation summaries.",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Memory Fact Deduplication Threshold",
+            "type": "number",
+            "x-tag": "Topic Tracking"
+          },
+          "default_max_brief_tokens": {
+            "default": 500,
+            "description": "Target token ceiling for each summarized conversation topic brief.",
+            "maximum": 8000,
+            "minimum": 50,
+            "title": "Max Topic Brief Size",
+            "type": "integer",
+            "x-tag": "Compaction",
+            "x-unit": "tokens"
+          },
+          "drift_flush_threshold": {
+            "default": 0.55,
+            "description": "Low similarity score indicating a sharp topic change that flushes pending turns.",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Topic Drift Flush Threshold",
+            "type": "number",
+            "x-tag": "Topic Tracking"
+          },
+          "lock_retry_attempts": {
+            "default": 3,
+            "description": "Retry attempts when another worker holds the conversation memory lock.",
+            "maximum": 20,
+            "minimum": 1,
+            "title": "Memory Lock Retry Count",
+            "type": "integer",
+            "x-tag": "Concurrency"
+          },
+          "lock_retry_delay_sec": {
+            "default": 0.25,
+            "description": "Pause between lock acquisition retries.",
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Memory Lock Retry Delay",
+            "type": "number",
+            "x-tag": "Concurrency",
+            "x-unit": "seconds"
+          },
+          "max_uncompacted_batch": {
+            "default": 10,
+            "description": "Maximum raw turns summarized in a single compaction pass.",
+            "maximum": 100,
+            "minimum": 1,
+            "title": "Max Turns per Summary Batch",
+            "type": "integer",
+            "x-tag": "Compaction",
+            "x-unit": "turns"
+          },
+          "recent_turns_limit": {
+            "default": 3,
+            "description": "Number of latest conversation turns always kept verbatim in short-term memory.",
+            "maximum": 5,
+            "minimum": 1,
+            "title": "Verbatim Recent Turns Kept",
+            "type": "integer",
+            "x-tag": "Short-Term Memory",
+            "x-unit": "turns"
+          },
+          "return_margin": {
+            "default": 0.1,
+            "description": "Required score lead over the active topic before switching back to an older topic.",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Topic Switch Margin",
+            "type": "number",
+            "x-tag": "Topic Tracking"
+          },
+          "return_topic_threshold": {
+            "default": 0.72,
+            "description": "Minimum similarity required to reopen a previously discussed topic bucket.",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Resume-Prior-Topic Threshold",
+            "type": "number",
+            "x-tag": "Topic Tracking"
+          },
+          "summarizer_max_tokens": {
+            "default": 2500,
+            "description": "Maximum tokens generated per memory compaction summary.",
+            "maximum": 32768,
+            "minimum": 256,
+            "title": "Memory Summarizer Token Cap",
+            "type": "integer",
+            "x-tag": "Summarizer",
+            "x-unit": "tokens"
+          },
+          "summarizer_temperature": {
+            "default": 0.1,
+            "description": "Sampling temperature used when writing topic summaries.",
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Memory Summarizer Temperature",
+            "type": "number",
+            "x-tag": "Summarizer"
+          },
+          "summarizer_timeout_sec": {
+            "default": 45.0,
+            "description": "Maximum wait time for background memory summarization.",
+            "exclusiveMinimum": 0.0,
+            "maximum": 300.0,
+            "title": "Memory Summarizer Timeout",
+            "type": "number",
+            "x-tag": "Summarizer",
+            "x-unit": "seconds"
+          },
+          "topic_candidate_limit": {
+            "default": 4,
+            "description": "Maximum candidate topic summaries fetched before pruning.",
+            "maximum": 20,
+            "minimum": 1,
+            "title": "Topic Search Candidates",
+            "type": "integer",
+            "x-tag": "Memory Recall"
+          },
+          "topic_prune": {
+            "$ref": "#/$defs/MemoryPruneBudgetConfig",
+            "description": "Relevance thresholds and token cap for selecting recalled topic summaries.",
+            "title": "Topic Memory Pruning Budget",
+            "x-tag": "Memory Recall"
+          },
+          "turn_candidate_limit": {
+            "default": 10,
+            "description": "Maximum candidate historical turns fetched before pruning.",
+            "maximum": 50,
+            "minimum": 1,
+            "title": "Turn Search Candidates",
+            "type": "integer",
+            "x-tag": "Memory Recall"
+          },
+          "turn_prune": {
+            "$ref": "#/$defs/MemoryPruneBudgetConfig",
+            "description": "Relevance thresholds and token cap for selecting recalled historical turns.",
+            "title": "Past Turn Pruning Budget",
+            "x-tag": "Memory Recall"
+          }
+        },
+        "title": "Conversation Memory & Summaries",
+        "type": "object"
+      },
+      "label": "Conversation Memory & Summaries",
+      "risk_tier": "STANDARD",
+      "section": "memory.config",
+      "tags": [
+        "Memory",
+        "Topics",
+        "Compaction"
+      ],
+      "tier0_bridged_fields": {},
+      "tier_minus_1_defaults": {
+        "active_sticky_threshold": 0.78,
+        "cold_archive_turn_gap": 50,
+        "compaction_token_threshold": 600,
+        "dedup_threshold": 0.85,
+        "default_max_brief_tokens": 500,
+        "drift_flush_threshold": 0.55,
+        "lock_retry_attempts": 3,
+        "lock_retry_delay_sec": 0.25,
+        "max_uncompacted_batch": 10,
+        "recent_turns_limit": 3,
+        "return_margin": 0.1,
+        "return_topic_threshold": 0.72,
+        "summarizer_max_tokens": 2500,
+        "summarizer_temperature": 0.1,
+        "summarizer_timeout_sec": 45.0,
+        "topic_candidate_limit": 4,
+        "topic_prune": {
+          "max_k": 2,
+          "min_score": 0.45,
+          "relative_ratio": 0.65,
+          "token_budget": 1000
+        },
+        "turn_candidate_limit": 10,
+        "turn_prune": {
+          "max_k": 5,
+          "min_score": 0.35,
+          "relative_ratio": 0.55,
+          "token_budget": 300
+        }
+      }
+    },
+    "models.active": {
+      "category": "AI & Models",
+      "description": "Unified multimodal primary LLM, optional router LLM, reranker model, image delivery, and local model discovery.",
+      "json_schema": {
+        "additionalProperties": false,
+        "description": "Unified multimodal primary LLM, optional router LLM, reranker model, image delivery, and local model discovery.",
+        "properties": {
+          "allowed_models": {
+            "description": "Optional admin-curated allowlist of selectable chat models.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Chat Models",
+            "type": "array",
+            "x-tag": "Model Access"
+          },
+          "auto_detect_local_models": {
+            "default": true,
+            "description": "Auto-probe local keyless LLM servers (/models + Ollama /api/show). Hard-disabled for API/cloud providers.",
+            "title": "Auto-Detect Local Models",
+            "type": "boolean",
+            "x-tag": "Local Discovery"
+          },
+          "blocked_models": {
+            "description": "Optional denylist of model IDs excluded from user selection.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocked Chat Models",
+            "type": "array",
+            "x-tag": "Model Access"
+          },
+          "llm_image_delivery": {
+            "default": "auto",
+            "description": "Image delivery mode for multimodal LLM requests.",
+            "enum": [
+              "auto",
+              "base64",
+              "presigned_url"
+            ],
+            "title": "Image Delivery Mode",
+            "type": "string",
+            "x-tag": "Vision"
+          },
+          "llm_reasoning_effort": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "minimal",
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional reasoning_effort kwarg passed to supporting reasoning models.",
+            "title": "Reasoning Effort",
+            "x-tag": "Reasoning"
+          },
+          "llm_structured_max_tokens_cap": {
+            "default": 4096,
+            "description": "Upper max_tokens ceiling when retrying truncated structured outputs.",
+            "maximum": 128000,
+            "minimum": 1024,
+            "title": "Structured Output Token Cap",
+            "type": "integer",
+            "x-tag": "Output Limits",
+            "x-unit": "tokens"
+          },
+          "main_llm_model": {
+            "default": "gpt-4o-mini",
+            "description": "Primary unified multimodal (vision-capable) LLM model ID.",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Primary AI Model (Vision-Capable)",
+            "type": "string",
+            "x-tag": "Primary Model"
+          },
+          "reranker_model": {
+            "default": "rerank-v3.5",
+            "description": "Active cross-encoder reranker model ID.",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Search Reranker Model",
+            "type": "string",
+            "x-tag": "Reranker"
+          },
+          "router_llm_model": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional fast text model for QueryRouter / summarization; falls back to main_llm_model.",
+            "title": "Fast Routing & Summary Model",
+            "x-tag": "Fast Model"
+          }
+        },
+        "title": "AI Models & Vision",
+        "type": "object"
+      },
+      "label": "AI Models & Vision",
+      "risk_tier": "HIGH_IMPACT",
+      "section": "models.active",
+      "tags": [
+        "Models",
+        "Vision",
+        "Routing"
+      ],
+      "tier0_bridged_fields": {
+        "llm_image_delivery": "LLM_IMAGE_DELIVERY",
+        "llm_reasoning_effort": "LLM_REASONING_EFFORT",
+        "main_llm_model": "MAIN_LLM_MODEL_NAME",
+        "reranker_model": "RERANKER_MODEL_MODEL_NAME",
+        "router_llm_model": "ROUTER_LLM_MODEL_NAME"
+      },
+      "tier_minus_1_defaults": {
+        "allowed_models": [],
+        "auto_detect_local_models": true,
+        "blocked_models": [],
+        "llm_image_delivery": "auto",
+        "llm_reasoning_effort": null,
+        "llm_structured_max_tokens_cap": 4096,
+        "main_llm_model": "gpt-4o-mini",
+        "reranker_model": "rerank-v3.5",
+        "router_llm_model": null
+      }
+    },
+    "pricing.models": {
+      "category": "AI & Models",
+      "description": "Per-model and fallback USD token pricing rates per 1M tokens (strict Decimal).",
+      "json_schema": {
+        "$defs": {
+          "ModelRate": {
+            "additionalProperties": false,
+            "description": "Per-model token pricing rates in USD per 1M tokens (strict Decimal).",
+            "properties": {
+              "completion_per_1m": {
+                "anyOf": [
+                  {
+                    "minimum": 0.0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "description": "Completion token cost per 1M tokens (USD, Decimal).",
+                "title": "Output Cost (per 1M Tokens)",
+                "x-unit": "USD / 1M tokens"
+              },
+              "prompt_per_1m": {
+                "anyOf": [
+                  {
+                    "minimum": 0.0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "description": "Prompt token cost per 1M tokens (USD, Decimal).",
+                "title": "Input Cost (per 1M Tokens)",
+                "x-unit": "USD / 1M tokens"
+              }
+            },
+            "required": [
+              "prompt_per_1m",
+              "completion_per_1m"
+            ],
+            "title": "Model Token Rate",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Per-model and fallback USD token pricing rates per 1M tokens (strict Decimal).",
+        "properties": {
+          "default_completion_rate_per_1m": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": "0.600000",
+            "description": "Fallback completion rate per 1M tokens when model is not in overrides.",
+            "title": "Default Output Cost (per 1M Tokens)",
+            "x-tag": "Fallback Pricing",
+            "x-unit": "USD / 1M tokens"
+          },
+          "default_prompt_rate_per_1m": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": "0.150000",
+            "description": "Fallback prompt rate per 1M tokens when model is not in overrides.",
+            "title": "Default Input Cost (per 1M Tokens)",
+            "x-tag": "Fallback Pricing",
+            "x-unit": "USD / 1M tokens"
+          },
+          "overrides": {
+            "additionalProperties": {
+              "$ref": "#/$defs/ModelRate"
+            },
+            "description": "Per-model pricing table keyed by exact model ID.",
+            "title": "Per-Model Pricing Table",
+            "type": "object",
+            "x-tag": "Custom Rates"
+          }
+        },
+        "title": "Model Cost & Token Pricing",
+        "type": "object"
+      },
+      "label": "Model Cost & Token Pricing",
+      "risk_tier": "STANDARD",
+      "section": "pricing.models",
+      "tags": [
+        "Billing",
+        "Pricing",
+        "Tokens"
+      ],
+      "tier0_bridged_fields": {},
+      "tier_minus_1_defaults": {
+        "default_completion_rate_per_1m": "0.600000",
+        "default_prompt_rate_per_1m": "0.150000",
+        "overrides": {}
+      }
+    },
+    "rag.chunking": {
+      "category": "Knowledge & Search",
+      "description": "Document chunking sizes/overlaps, ingestion concurrency, and deduplication scoring weights.",
+      "json_schema": {
+        "additionalProperties": false,
+        "description": "Document chunking sizes/overlaps, ingestion concurrency, and deduplication scoring weights.",
+        "properties": {
+          "code_chunk_lines": {
+            "default": 40,
+            "description": "Target number of source lines per code chunk.",
+            "maximum": 500,
+            "minimum": 5,
+            "title": "Code Chunk Target Lines",
+            "type": "integer",
+            "x-tag": "Source Code",
+            "x-unit": "lines"
+          },
+          "code_chunk_lines_overlap": {
+            "default": 15,
+            "description": "Overlapping lines retained between consecutive code chunks.",
+            "maximum": 250,
+            "minimum": 0,
+            "title": "Code Chunk Line Overlap",
+            "type": "integer",
+            "x-tag": "Source Code",
+            "x-unit": "lines"
+          },
+          "code_chunk_overlap": {
+            "default": 50,
+            "description": "Fallback overlapping tokens for generic code splitting.",
+            "maximum": 4096,
+            "minimum": 0,
+            "title": "Code Fallback Chunk Overlap",
+            "type": "integer",
+            "x-tag": "Source Code",
+            "x-unit": "tokens"
+          },
+          "code_chunk_size": {
+            "default": 450,
+            "description": "Fallback token size when a code file uses generic sentence splitting.",
+            "maximum": 8192,
+            "minimum": 64,
+            "title": "Code Fallback Chunk Size",
+            "type": "integer",
+            "x-tag": "Source Code",
+            "x-unit": "tokens"
+          },
+          "code_max_chars": {
+            "default": 1500,
+            "description": "Hard character ceiling per source code chunk.",
+            "maximum": 20000,
+            "minimum": 200,
+            "title": "Code Chunk Max Characters",
+            "type": "integer",
+            "x-tag": "Source Code",
+            "x-unit": "characters"
+          },
+          "dedup_filename_weight": {
+            "default": 15.0,
+            "description": "Share of the 100-point duplicate score based on matching filenames.",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Filename Similarity Weight (%)",
+            "type": "number",
+            "x-tag": "Deduplication",
+            "x-unit": "%"
+          },
+          "dedup_sample_size": {
+            "default": 8,
+            "description": "Representative chunks compared when checking for near-duplicate uploads.",
+            "maximum": 50,
+            "minimum": 1,
+            "title": "Deduplication Sample Chunks",
+            "type": "integer",
+            "x-tag": "Deduplication",
+            "x-unit": "chunks"
+          },
+          "dedup_similarity_threshold": {
+            "default": 80.0,
+            "description": "Combined score (0\u2013100) above which an uploaded file is flagged as a duplicate.",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Duplicate Document Score Cutoff",
+            "type": "number",
+            "x-tag": "Deduplication"
+          },
+          "dedup_uploader_weight": {
+            "default": 5.0,
+            "description": "Share of the 100-point duplicate score when uploaded by the same user.",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Same-Uploader Weight (%)",
+            "type": "number",
+            "x-tag": "Deduplication",
+            "x-unit": "%"
+          },
+          "dedup_vector_weight": {
+            "default": 80.0,
+            "description": "Share of the 100-point duplicate score based on vector content similarity.",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Content Similarity Weight (%)",
+            "type": "number",
+            "x-tag": "Deduplication",
+            "x-unit": "%"
+          },
+          "embedder_batch_size": {
+            "default": 32,
+            "description": "Number of document chunks embedded per API request.",
+            "maximum": 256,
+            "minimum": 1,
+            "title": "Embedding Batch Size",
+            "type": "integer",
+            "x-tag": "Embeddings",
+            "x-unit": "chunks"
+          },
+          "embedder_max_concurrency": {
+            "default": 5,
+            "description": "Maximum concurrent embedding batches sent during document ingestion.",
+            "maximum": 32,
+            "minimum": 1,
+            "title": "Parallel Embedding Requests",
+            "type": "integer",
+            "x-tag": "Embeddings"
+          },
+          "image_caption_max_concurrency": {
+            "default": 5,
+            "description": "Maximum extracted images sent to the vision model concurrently during ingestion.",
+            "maximum": 32,
+            "minimum": 1,
+            "title": "Parallel Image Captioning Workers",
+            "type": "integer",
+            "x-tag": "Image Extraction"
+          },
+          "image_caption_temperature": {
+            "default": 0.0,
+            "description": "Sampling temperature used when generating searchable captions for extracted figures.",
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Image Captioning Temperature",
+            "type": "number",
+            "x-tag": "Image Extraction"
+          },
+          "image_max_ratio": {
+            "default": 10.0,
+            "description": "Ignore ultra-thin divider bars exceeding this width-to-height aspect ratio.",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Max Image Aspect Ratio",
+            "type": "number",
+            "x-tag": "Image Extraction"
+          },
+          "image_min_px": {
+            "default": 100,
+            "description": "Ignore tiny decorative icons smaller than this pixel width/height.",
+            "maximum": 2048,
+            "minimum": 16,
+            "title": "Minimum Extracted Image Size",
+            "type": "integer",
+            "x-tag": "Image Extraction",
+            "x-unit": "pixels"
+          },
+          "md_chunk_overlap": {
+            "default": 50,
+            "description": "Overlapping tokens preserved between consecutive Markdown chunks.",
+            "maximum": 4096,
+            "minimum": 0,
+            "title": "Markdown Chunk Overlap",
+            "type": "integer",
+            "x-tag": "Markdown",
+            "x-unit": "tokens"
+          },
+          "md_chunk_size": {
+            "default": 450,
+            "description": "Target token size per chunk for Markdown files.",
+            "maximum": 8192,
+            "minimum": 64,
+            "title": "Markdown Chunk Size",
+            "type": "integer",
+            "x-tag": "Markdown",
+            "x-unit": "tokens"
+          },
+          "pdf_image_scale": {
+            "default": 2.0,
+            "description": "Resolution multiplier for extracting PDF images and OCR (1.0 is faster; 2.0 is sharper).",
+            "exclusiveMinimum": 0.2,
+            "maximum": 6.0,
+            "title": "PDF Page Render Scale",
+            "type": "number",
+            "x-tag": "PDF Parsing"
+          },
+          "pdf_max_tokens": {
+            "default": 512,
+            "description": "Target maximum token size per chunk when splitting PDF documents.",
+            "maximum": 8192,
+            "minimum": 64,
+            "title": "PDF Chunk Max Tokens",
+            "type": "integer",
+            "x-tag": "PDF Parsing",
+            "x-unit": "tokens"
+          },
+          "pdf_merge_peers": {
+            "default": true,
+            "description": "Combine short sibling paragraphs under the same heading into cleaner chunks.",
+            "title": "Merge Adjacent Small PDF Sections",
+            "type": "boolean",
+            "x-tag": "PDF Parsing"
+          },
+          "tabular_max_tokens": {
+            "default": 512,
+            "description": "Target token ceiling for spreadsheet summary chunks.",
+            "maximum": 8192,
+            "minimum": 64,
+            "title": "Spreadsheet Chunk Max Tokens",
+            "type": "integer",
+            "x-tag": "Spreadsheets",
+            "x-unit": "tokens"
+          },
+          "tabular_small_table_row_limit": {
+            "default": 25,
+            "description": "Tables with this many rows or fewer are embedded in full instead of summarized.",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Small Table Full-Inline Row Limit",
+            "type": "integer",
+            "x-tag": "Spreadsheets",
+            "x-unit": "rows"
+          },
+          "txt_breakpoint_percentile_threshold": {
+            "default": 95,
+            "description": "Dissimilarity percentile (50\u201399) that triggers a new semantic chunk.",
+            "maximum": 99,
+            "minimum": 50,
+            "title": "Semantic Breakpoint Percentile",
+            "type": "integer",
+            "x-tag": "Plain Text"
+          },
+          "txt_buffer_size": {
+            "default": 1,
+            "description": "Number of neighboring sentences grouped when evaluating semantic breakpoints.",
+            "maximum": 10,
+            "minimum": 1,
+            "title": "Semantic Splitter Sentence Window",
+            "type": "integer",
+            "x-tag": "Plain Text",
+            "x-unit": "sentences"
+          },
+          "txt_chunk_overlap": {
+            "default": 50,
+            "description": "Overlapping tokens preserved between consecutive plain text chunks.",
+            "maximum": 4096,
+            "minimum": 0,
+            "title": "Plain Text Chunk Overlap",
+            "type": "integer",
+            "x-tag": "Plain Text",
+            "x-unit": "tokens"
+          },
+          "txt_chunk_size": {
+            "default": 450,
+            "description": "Target token size per chunk for plain text and log files.",
+            "maximum": 8192,
+            "minimum": 64,
+            "title": "Plain Text Chunk Size",
+            "type": "integer",
+            "x-tag": "Plain Text",
+            "x-unit": "tokens"
+          }
+        },
+        "title": "Document Parsing & Chunking",
+        "type": "object"
+      },
+      "label": "Document Parsing & Chunking",
+      "risk_tier": "STANDARD",
+      "section": "rag.chunking",
+      "tags": [
+        "Ingestion",
+        "PDF",
+        "Deduplication"
+      ],
+      "tier0_bridged_fields": {},
+      "tier_minus_1_defaults": {
+        "code_chunk_lines": 40,
+        "code_chunk_lines_overlap": 15,
+        "code_chunk_overlap": 50,
+        "code_chunk_size": 450,
+        "code_max_chars": 1500,
+        "dedup_filename_weight": 15.0,
+        "dedup_sample_size": 8,
+        "dedup_similarity_threshold": 80.0,
+        "dedup_uploader_weight": 5.0,
+        "dedup_vector_weight": 80.0,
+        "embedder_batch_size": 32,
+        "embedder_max_concurrency": 5,
+        "image_caption_max_concurrency": 5,
+        "image_caption_temperature": 0.0,
+        "image_max_ratio": 10.0,
+        "image_min_px": 100,
+        "md_chunk_overlap": 50,
+        "md_chunk_size": 450,
+        "pdf_image_scale": 2.0,
+        "pdf_max_tokens": 512,
+        "pdf_merge_peers": true,
+        "tabular_max_tokens": 512,
+        "tabular_small_table_row_limit": 25,
+        "txt_breakpoint_percentile_threshold": 95,
+        "txt_buffer_size": 1,
+        "txt_chunk_overlap": 50,
+        "txt_chunk_size": 450
+      }
+    },
+    "rag.reranker": {
+      "category": "Knowledge & Search",
+      "description": "Two-Anchor reranker score pruning and Corrective RAG (CRAG) thresholds.",
+      "json_schema": {
+        "additionalProperties": false,
+        "description": "Two-Anchor reranker score pruning and Corrective RAG (CRAG) thresholds.",
+        "properties": {
+          "crag_max_concurrency": {
+            "default": 3,
+            "description": "Maximum concurrent search refinement calls allowed per turn.",
+            "maximum": 20,
+            "minimum": 1,
+            "title": "Parallel Query Refinements",
+            "type": "integer",
+            "x-tag": "Query Refinement"
+          },
+          "crag_max_rewrites": {
+            "default": 1,
+            "description": "Maximum automatic search-refinement retries per user question.",
+            "maximum": 5,
+            "minimum": 0,
+            "title": "Maximum Query Rewrite Retries",
+            "type": "integer",
+            "x-tag": "Query Refinement",
+            "x-unit": "retries"
+          },
+          "crag_min_confidence": {
+            "default": 0.45,
+            "description": "When top search confidence drops below this score, automatically rewrite and retry the search.",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Query Rewrite Confidence Threshold",
+            "type": "number",
+            "x-tag": "Query Refinement"
+          },
+          "crag_rewrite_max_tokens": {
+            "default": 300,
+            "description": "Token limit for generating refined search queries.",
+            "maximum": 4096,
+            "minimum": 32,
+            "title": "Query Rewrite Max Tokens",
+            "type": "integer",
+            "x-tag": "Query Refinement",
+            "x-unit": "tokens"
+          },
+          "crag_rewrite_temperature": {
+            "default": 0.0,
+            "description": "Sampling temperature used when rewriting low-confidence search queries.",
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Query Rewrite Temperature",
+            "type": "number",
+            "x-tag": "Query Refinement"
+          },
+          "crag_rewrite_timeout_sec": {
+            "default": 15.0,
+            "description": "Maximum wait time for generating a refined search query.",
+            "exclusiveMinimum": 0.0,
+            "maximum": 120.0,
+            "title": "Query Rewrite Timeout",
+            "type": "number",
+            "x-tag": "Query Refinement",
+            "x-unit": "seconds"
+          },
+          "crag_soft_fallback_k": {
+            "default": 3,
+            "description": "Number of best-effort passages kept if even rewritten searches stay below threshold.",
+            "maximum": 50,
+            "minimum": 1,
+            "title": "Low-Confidence Fallback Passages",
+            "type": "integer",
+            "x-tag": "Query Refinement",
+            "x-unit": "passages"
+          },
+          "default_max_k": {
+            "default": 8,
+            "description": "Hard upper cap on passages passed to the AI after reranking.",
+            "maximum": 100,
+            "minimum": 1,
+            "title": "Maximum Reranked Passages",
+            "type": "integer",
+            "x-tag": "Reranker Pruning",
+            "x-unit": "passages"
+          },
+          "default_token_budget": {
+            "default": 3000,
+            "description": "Maximum total tokens of retrieved passages injected into the prompt.",
+            "maximum": 64000,
+            "minimum": 256,
+            "title": "Reranked Context Token Budget",
+            "type": "integer",
+            "x-tag": "Reranker Pruning",
+            "x-unit": "tokens"
+          },
+          "manifest_max_headings_per_doc": {
+            "default": 10,
+            "description": "Maximum section headings included per file in the prompt's document outline.",
+            "maximum": 100,
+            "minimum": 1,
+            "title": "Max Headings per Document Outline",
+            "type": "integer",
+            "x-tag": "Document Manifest",
+            "x-unit": "headings"
+          },
+          "manifest_max_qdrant_scan_points": {
+            "default": 60,
+            "description": "Maximum chunks scanned per document when assembling an outline manifest.",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Document Outline Scan Limit",
+            "type": "integer",
+            "x-tag": "Document Manifest",
+            "x-unit": "chunks"
+          },
+          "min_score": {
+            "default": 0.3,
+            "description": "Lowest calibrated score (0.0 to 1.0) a passage must achieve to be kept.",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Minimum Relevance Score",
+            "type": "number",
+            "x-tag": "Reranker Pruning"
+          },
+          "relative_ratio": {
+            "default": 0.5,
+            "description": "Minimum fraction of the top result's score required for lower-ranked results to survive.",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Relative Top-Match Cutoff Ratio",
+            "type": "number",
+            "x-tag": "Reranker Pruning"
+          },
+          "timeout_sec": {
+            "default": 30.0,
+            "description": "Maximum time to wait before cancelling the request.",
+            "exclusiveMinimum": 0.0,
+            "maximum": 300.0,
+            "title": "Timeout",
+            "type": "number",
+            "x-unit": "seconds"
+          }
+        },
+        "title": "Result Reranking & Query Refinement",
+        "type": "object"
+      },
+      "label": "Result Reranking & Query Refinement",
+      "risk_tier": "STANDARD",
+      "section": "rag.reranker",
+      "tags": [
+        "Reranker",
+        "Relevance",
+        "Query Rewrite"
+      ],
+      "tier0_bridged_fields": {},
+      "tier_minus_1_defaults": {
+        "crag_max_concurrency": 3,
+        "crag_max_rewrites": 1,
+        "crag_min_confidence": 0.45,
+        "crag_rewrite_max_tokens": 300,
+        "crag_rewrite_temperature": 0.0,
+        "crag_rewrite_timeout_sec": 15.0,
+        "crag_soft_fallback_k": 3,
+        "default_max_k": 8,
+        "default_token_budget": 3000,
+        "manifest_max_headings_per_doc": 10,
+        "manifest_max_qdrant_scan_points": 60,
+        "min_score": 0.3,
+        "relative_ratio": 0.5,
+        "timeout_sec": 30.0
+      }
+    },
+    "rag.retrieval": {
+      "category": "Knowledge & Search",
+      "description": "Hybrid dense/sparse RRF fusion weights and recall defaults across documents, memory, and MCP tools.",
+      "json_schema": {
+        "additionalProperties": false,
+        "description": "Hybrid dense/sparse RRF fusion weights and recall defaults across documents, memory, and MCP tools.",
+        "properties": {
+          "doc_default_prefetch_limit": {
+            "default": 60,
+            "description": "Number of candidates prefetched per vector channel before hybrid fusion.",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Document Candidate Prefetch Pool",
+            "type": "integer",
+            "x-tag": "Document Search",
+            "x-unit": "candidates"
+          },
+          "doc_default_top_k": {
+            "default": 20,
+            "description": "Default number of candidate document passages returned before reranking.",
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Default Document Search Results",
+            "type": "integer",
+            "x-tag": "Document Search",
+            "x-unit": "passages"
+          },
+          "doc_rrf_dense_weight": {
+            "default": 1.3,
+            "description": "Relative weight given to vector meaning matches when searching documents.",
+            "exclusiveMinimum": 0.0,
+            "maximum": 100.0,
+            "title": "Document Semantic Search Weight",
+            "type": "number",
+            "x-tag": "Document Search"
+          },
+          "doc_rrf_k": {
+            "default": 60,
+            "description": "Smoothing constant used when blending semantic and keyword document rankings.",
+            "maximum": 1000,
+            "minimum": 1,
+            "title": "Document Rank Fusion Constant (k)",
+            "type": "integer",
+            "x-tag": "Document Search"
+          },
+          "doc_rrf_sparse_weight": {
+            "default": 0.7,
+            "description": "Relative weight given to exact keyword (BM25) matches when searching documents.",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Document Keyword Search Weight",
+            "type": "number",
+            "x-tag": "Document Search"
+          },
+          "mcp_tool_rrf_dense_weight": {
+            "default": 1.3,
+            "description": "Relative weight given to semantic intent matching when selecting tools.",
+            "exclusiveMinimum": 0.0,
+            "maximum": 100.0,
+            "title": "Tool Semantic Discovery Weight",
+            "type": "number",
+            "x-tag": "Tool Discovery"
+          },
+          "mcp_tool_rrf_k": {
+            "default": 60,
+            "description": "Smoothing constant for hybrid semantic + keyword MCP tool discovery.",
+            "maximum": 1000,
+            "minimum": 1,
+            "title": "Tool Discovery Fusion Constant (k)",
+            "type": "integer",
+            "x-tag": "Tool Discovery"
+          },
+          "mcp_tool_rrf_sparse_weight": {
+            "default": 0.7,
+            "description": "Relative weight given to exact keyword matching when selecting tools.",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Tool Keyword Discovery Weight",
+            "type": "number",
+            "x-tag": "Tool Discovery"
+          },
+          "memory_rrf_dense_weight": {
+            "default": 1.3,
+            "description": "Relative weight given to semantic similarity in conversation memory search.",
+            "exclusiveMinimum": 0.0,
+            "maximum": 100.0,
+            "title": "Memory Semantic Search Weight",
+            "type": "number",
+            "x-tag": "Memory Search"
+          },
+          "memory_rrf_k": {
+            "default": 60,
+            "description": "Smoothing constant for blending semantic and keyword conversation memory search.",
+            "maximum": 1000,
+            "minimum": 1,
+            "title": "Memory Rank Fusion Constant (k)",
+            "type": "integer",
+            "x-tag": "Memory Search"
+          },
+          "memory_rrf_sparse_weight": {
+            "default": 0.7,
+            "description": "Relative weight given to exact keyword matches in conversation memory search.",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Memory Keyword Search Weight",
+            "type": "number",
+            "x-tag": "Memory Search"
+          }
+        },
+        "title": "Document & Memory Search Weights",
+        "type": "object"
+      },
+      "label": "Document & Memory Search Weights",
+      "risk_tier": "STANDARD",
+      "section": "rag.retrieval",
+      "tags": [
+        "Search",
+        "Hybrid Ranking",
+        "Recall"
+      ],
+      "tier0_bridged_fields": {},
+      "tier_minus_1_defaults": {
+        "doc_default_prefetch_limit": 60,
+        "doc_default_top_k": 20,
+        "doc_rrf_dense_weight": 1.3,
+        "doc_rrf_k": 60,
+        "doc_rrf_sparse_weight": 0.7,
+        "mcp_tool_rrf_dense_weight": 1.3,
+        "mcp_tool_rrf_k": 60,
+        "mcp_tool_rrf_sparse_weight": 0.7,
+        "memory_rrf_dense_weight": 1.3,
+        "memory_rrf_k": 60,
+        "memory_rrf_sparse_weight": 0.7
+      }
+    },
+    "rate.limits": {
+      "category": "Platform & Performance",
+      "description": "Default IP/user rate-limit ceilings and dynamic route scaling multiplier.",
+      "json_schema": {
+        "additionalProperties": false,
+        "description": "Default IP/user rate-limit ceilings and dynamic route scaling multiplier.",
+        "properties": {
+          "default_ip_max_requests": {
+            "default": 10,
+            "description": "Default maximum requests allowed from a single IP address per window.",
+            "maximum": 10000,
+            "minimum": 1,
+            "title": "Default Requests per IP",
+            "type": "integer",
+            "x-tag": "IP Protection",
+            "x-unit": "requests"
+          },
+          "default_ip_window_sec": {
+            "default": 60,
+            "description": "Rolling window length for IP-based rate limits.",
+            "maximum": 3600,
+            "minimum": 1,
+            "title": "IP Rate-Limit Window",
+            "type": "integer",
+            "x-tag": "IP Protection",
+            "x-unit": "seconds"
+          },
+          "default_user_max_requests": {
+            "default": 30,
+            "description": "Default maximum requests allowed per authenticated user per window.",
+            "maximum": 10000,
+            "minimum": 1,
+            "title": "Default Requests per User",
+            "type": "integer",
+            "x-tag": "User Quotas",
+            "x-unit": "requests"
+          },
+          "default_user_window_sec": {
+            "default": 60,
+            "description": "Rolling window length for user-based rate limits.",
+            "maximum": 3600,
+            "minimum": 1,
+            "title": "User Rate-Limit Window",
+            "type": "integer",
+            "x-tag": "User Quotas",
+            "x-unit": "seconds"
+          },
+          "global_multiplier": {
+            "default": 1.0,
+            "description": "Dynamic multiplier applied to route rate-limit max_requests (1.0 = exact default).",
+            "maximum": 20.0,
+            "minimum": 0.1,
+            "title": "Global Rate-Limit Scale Multiplier",
+            "type": "number",
+            "x-tag": "Global Scaling",
+            "x-unit": "x"
+          }
+        },
+        "title": "API Rate Limits",
+        "type": "object"
+      },
+      "label": "API Rate Limits",
+      "risk_tier": "HIGH_IMPACT",
+      "section": "rate.limits",
+      "tags": [
+        "Rate Limiting",
+        "Traffic",
+        "Protection"
+      ],
+      "tier0_bridged_fields": {},
+      "tier_minus_1_defaults": {
+        "default_ip_max_requests": 10,
+        "default_ip_window_sec": 60,
+        "default_user_max_requests": 30,
+        "default_user_window_sec": 60,
+        "global_multiplier": 1.0
+      }
+    },
+    "router.execution": {
+      "category": "AI & Models",
+      "description": "LLM temperatures, token budgets, timeouts, and retrieval caps across conversational routers.",
+      "json_schema": {
+        "$defs": {
+          "ChildLabourerExecConfig": {
+            "additionalProperties": false,
+            "properties": {
+              "max_chars_per_item": {
+                "default": 2200,
+                "description": "Character truncation cap per individual evidence excerpt.",
+                "maximum": 50000,
+                "minimum": 200,
+                "title": "Max Characters per Evidence Item",
+                "type": "integer",
+                "x-unit": "characters"
+              },
+              "max_observation_items": {
+                "default": 12,
+                "description": "Cap on retrieved observations retained per agent subtask.",
+                "maximum": 100,
+                "minimum": 1,
+                "title": "Max Evidence Items per Subtask",
+                "type": "integer"
+              },
+              "max_tokens": {
+                "default": 1600,
+                "description": "Upper limit on generated tokens for this execution step.",
+                "maximum": 65536,
+                "minimum": 64,
+                "title": "Max Response Tokens",
+                "type": "integer",
+                "x-unit": "tokens"
+              },
+              "temperature": {
+                "default": 0.2,
+                "description": "Lower values (0.0\u20130.2) produce factual, consistent output; higher values increase variety.",
+                "maximum": 2.0,
+                "minimum": 0.0,
+                "title": "Response Creativity (Temperature)",
+                "type": "number"
+              },
+              "timeout_sec": {
+                "default": 45.0,
+                "description": "Maximum time to wait before cancelling the request.",
+                "exclusiveMinimum": 0.0,
+                "maximum": 300.0,
+                "title": "Timeout",
+                "type": "number",
+                "x-unit": "seconds"
+              }
+            },
+            "title": "Agent Worker Subtask",
+            "type": "object"
+          },
+          "CoAuthorExecConfig": {
+            "additionalProperties": false,
+            "properties": {
+              "max_tool_result_chars": {
+                "default": 12000,
+                "description": "Character cap for any single tool result added to the conversation context.",
+                "maximum": 100000,
+                "minimum": 500,
+                "title": "Max Tool Output Length",
+                "type": "integer",
+                "x-unit": "characters"
+              }
+            },
+            "title": "Co Author",
+            "type": "object"
+          },
+          "MultiStepExecConfig": {
+            "additionalProperties": false,
+            "properties": {
+              "max_sub_queries": {
+                "default": 3,
+                "description": "Maximum sub-questions planned during multi-step research.",
+                "maximum": 10,
+                "minimum": 1,
+                "title": "Max Parallel Sub-Queries",
+                "type": "integer"
+              },
+              "max_tokens": {
+                "default": 1800,
+                "description": "Upper limit on generated tokens for this execution step.",
+                "maximum": 65536,
+                "minimum": 64,
+                "title": "Max Response Tokens",
+                "type": "integer",
+                "x-unit": "tokens"
+              },
+              "per_step_timeout_sec": {
+                "default": 20.0,
+                "description": "Maximum duration allowed for each sub-query step.",
+                "exclusiveMinimum": 0.0,
+                "maximum": 300.0,
+                "title": "Per-Step Timeout",
+                "type": "number",
+                "x-unit": "seconds"
+              },
+              "rerank_max_k": {
+                "default": 12,
+                "description": "Maximum passages kept after reranking.",
+                "maximum": 50,
+                "minimum": 1,
+                "title": "Max Kept Passages",
+                "type": "integer",
+                "x-unit": "passages"
+              },
+              "rerank_token_budget": {
+                "default": 5000,
+                "description": "Maximum tokens of document context injected into the prompt.",
+                "maximum": 64000,
+                "minimum": 256,
+                "title": "Context Token Budget",
+                "type": "integer",
+                "x-unit": "tokens"
+              },
+              "retrieve_top_k_per_query": {
+                "default": 10,
+                "description": "Passages retrieved for each planned sub-query before merging.",
+                "maximum": 100,
+                "minimum": 1,
+                "title": "Search Passages per Sub-Query",
+                "type": "integer",
+                "x-unit": "passages"
+              },
+              "temperature": {
+                "default": 0.2,
+                "description": "Lower values (0.0\u20130.2) produce factual, consistent output; higher values increase variety.",
+                "maximum": 2.0,
+                "minimum": 0.0,
+                "title": "Response Creativity (Temperature)",
+                "type": "number"
+              },
+              "timeout_sec": {
+                "default": 60.0,
+                "description": "Maximum time to wait before cancelling the request.",
+                "exclusiveMinimum": 0.0,
+                "maximum": 300.0,
+                "title": "Timeout",
+                "type": "number",
+                "x-unit": "seconds"
+              }
+            },
+            "title": "Multi-Step Research",
+            "type": "object"
+          },
+          "QueryRouterExecConfig": {
+            "additionalProperties": false,
+            "properties": {
+              "max_tokens": {
+                "default": 1024,
+                "description": "Upper limit on generated tokens for this execution step.",
+                "maximum": 16384,
+                "minimum": 64,
+                "title": "Max Response Tokens",
+                "type": "integer",
+                "x-unit": "tokens"
+              },
+              "min_snapshot_confidence": {
+                "default": 0.7,
+                "description": "Minimum classifier confidence required to answer directly without running document search.",
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "title": "Direct Reply Confidence Threshold",
+                "type": "number"
+              },
+              "temperature": {
+                "default": 0.0,
+                "description": "Lower values (0.0\u20130.2) produce factual, consistent output; higher values increase variety.",
+                "maximum": 2.0,
+                "minimum": 0.0,
+                "title": "Response Creativity (Temperature)",
+                "type": "number"
+              },
+              "timeout_sec": {
+                "default": 20.0,
+                "description": "Maximum time to wait before cancelling the request.",
+                "exclusiveMinimum": 0.0,
+                "maximum": 300.0,
+                "title": "Timeout",
+                "type": "number",
+                "x-unit": "seconds"
+              }
+            },
+            "title": "Intent & Complexity Classifier",
+            "type": "object"
+          },
+          "SingleStepExecConfig": {
+            "additionalProperties": false,
+            "properties": {
+              "max_tokens": {
+                "default": 1200,
+                "description": "Upper limit on generated tokens for this execution step.",
+                "maximum": 65536,
+                "minimum": 64,
+                "title": "Max Response Tokens",
+                "type": "integer",
+                "x-unit": "tokens"
+              },
+              "max_tool_result_chars": {
+                "default": 12000,
+                "description": "Character cap for any single tool result added to the conversation context.",
+                "maximum": 100000,
+                "minimum": 500,
+                "title": "Max Tool Output Length",
+                "type": "integer",
+                "x-unit": "characters"
+              },
+              "rerank_max_k": {
+                "default": 8,
+                "description": "Maximum passages kept after reranking.",
+                "maximum": 50,
+                "minimum": 1,
+                "title": "Max Kept Passages",
+                "type": "integer",
+                "x-unit": "passages"
+              },
+              "rerank_token_budget": {
+                "default": 3000,
+                "description": "Maximum tokens of document context injected into the prompt.",
+                "maximum": 64000,
+                "minimum": 256,
+                "title": "Context Token Budget",
+                "type": "integer",
+                "x-unit": "tokens"
+              },
+              "retrieve_top_k": {
+                "default": 16,
+                "description": "Number of document passages fetched before reranking.",
+                "maximum": 100,
+                "minimum": 1,
+                "title": "Initial Search Passages",
+                "type": "integer",
+                "x-unit": "passages"
+              },
+              "temperature": {
+                "default": 0.2,
+                "description": "Lower values (0.0\u20130.2) produce factual, consistent output; higher values increase variety.",
+                "maximum": 2.0,
+                "minimum": 0.0,
+                "title": "Response Creativity (Temperature)",
+                "type": "number"
+              },
+              "timeout_sec": {
+                "default": 45.0,
+                "description": "Maximum time to wait before cancelling the request.",
+                "exclusiveMinimum": 0.0,
+                "maximum": 300.0,
+                "title": "Timeout",
+                "type": "number",
+                "x-unit": "seconds"
+              }
+            },
+            "title": "Single-Step Search & Answer",
+            "type": "object"
+          },
+          "SnapshotExecConfig": {
+            "additionalProperties": false,
+            "properties": {
+              "max_tokens": {
+                "default": 1024,
+                "description": "Upper limit on generated tokens for this execution step.",
+                "maximum": 32768,
+                "minimum": 64,
+                "title": "Max Response Tokens",
+                "type": "integer",
+                "x-unit": "tokens"
+              },
+              "temperature": {
+                "default": 0.3,
+                "description": "Lower values (0.0\u20130.2) produce factual, consistent output; higher values increase variety.",
+                "maximum": 2.0,
+                "minimum": 0.0,
+                "title": "Response Creativity (Temperature)",
+                "type": "number"
+              },
+              "timeout_sec": {
+                "default": 20.0,
+                "description": "Maximum time to wait before cancelling the request.",
+                "exclusiveMinimum": 0.0,
+                "maximum": 300.0,
+                "title": "Timeout",
+                "type": "number",
+                "x-unit": "seconds"
+              }
+            },
+            "title": "Direct Reply (No Search)",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "description": "LLM temperatures, token budgets, timeouts, and retrieval caps across conversational routers.",
+        "properties": {
+          "child_labourer": {
+            "$ref": "#/$defs/ChildLabourerExecConfig",
+            "description": "Execution limits for autonomous research and tool subtasks inside the full agent.",
+            "title": "Agent Worker Subtask",
+            "x-tag": "Agent Worker"
+          },
+          "coauthor": {
+            "$ref": "#/$defs/CoAuthorExecConfig",
+            "description": "Output limits for live CoWorkspace collaborative drafting tools.",
+            "title": "Document Co-Authoring",
+            "x-tag": "Co-Author"
+          },
+          "multi_step": {
+            "$ref": "#/$defs/MultiStepExecConfig",
+            "description": "Breaks complex questions into parallel sub-queries and synthesizes one answer.",
+            "title": "Multi-Step Research",
+            "x-tag": "Multi-Step"
+          },
+          "query_router": {
+            "$ref": "#/$defs/QueryRouterExecConfig",
+            "description": "Fast classifier that routes each prompt to direct reply, single-step, multi-step, or full agent.",
+            "title": "Intent & Complexity Classifier",
+            "x-tag": "Classifier"
+          },
+          "single_step": {
+            "$ref": "#/$defs/SingleStepExecConfig",
+            "description": "Standard document-grounded Q&A with a single retrieval pass and optional tool call.",
+            "title": "Single-Step Search & Answer",
+            "x-tag": "Single-Step"
+          },
+          "snapshot": {
+            "$ref": "#/$defs/SnapshotExecConfig",
+            "description": "Fast conversational replies that do not require document search or external tools.",
+            "title": "Direct Reply (No Search)",
+            "x-tag": "Direct Reply"
+          }
+        },
+        "title": "Response Speed & Reasoning Budgets",
+        "type": "object"
+      },
+      "label": "Response Speed & Reasoning Budgets",
+      "risk_tier": "STANDARD",
+      "section": "router.execution",
+      "tags": [
+        "Temperature",
+        "Tokens",
+        "Timeouts"
+      ],
+      "tier0_bridged_fields": {},
+      "tier_minus_1_defaults": {
+        "child_labourer": {
+          "max_chars_per_item": 2200,
+          "max_observation_items": 12,
+          "max_tokens": 1600,
+          "temperature": 0.2,
+          "timeout_sec": 45.0
+        },
+        "coauthor": {
+          "max_tool_result_chars": 12000
+        },
+        "multi_step": {
+          "max_sub_queries": 3,
+          "max_tokens": 1800,
+          "per_step_timeout_sec": 20.0,
+          "rerank_max_k": 12,
+          "rerank_token_budget": 5000,
+          "retrieve_top_k_per_query": 10,
+          "temperature": 0.2,
+          "timeout_sec": 60.0
+        },
+        "query_router": {
+          "max_tokens": 1024,
+          "min_snapshot_confidence": 0.7,
+          "temperature": 0.0,
+          "timeout_sec": 20.0
+        },
+        "single_step": {
+          "max_tokens": 1200,
+          "max_tool_result_chars": 12000,
+          "rerank_max_k": 8,
+          "rerank_token_budget": 3000,
+          "retrieve_top_k": 16,
+          "temperature": 0.2,
+          "timeout_sec": 45.0
+        },
+        "snapshot": {
+          "max_tokens": 1024,
+          "temperature": 0.3,
+          "timeout_sec": 20.0
+        }
+      }
+    }
+  },
+  "tier_minus_1_excluded_env_vars": [
+    "AGENT_GRAPH_RECURSION_LIMIT",
+    "AGENT_SOFT_CYCLE_CHECKPOINT",
+    "AGENT_STAGNATION_BLOCK_THRESHOLD",
+    "AGENT_STAGNATION_WARN_THRESHOLD",
+    "ATTACHMENT_INLINE_MAX_TOKENS",
+    "ATTACHMENT_SMALL_DOC_INLINE_MAX_TOKENS",
+    "COWORK_AUTOSAVE_COALESCE_SEC",
+    "CRAG_ENABLED",
+    "CRAG_MAX_REWRITES",
+    "CRAG_MIN_CONFIDENCE",
+    "HIL_APPROVAL_TTL_SEC",
+    "LLM_STRUCTURED_MAX_TOKENS_CAP",
+    "MCP_TOOL_BYPASS_THRESHOLD",
+    "MCP_TOOL_RETRIEVAL_MAX_K",
+    "MCP_TOOL_RETRIEVAL_MIN_SCORE",
+    "RERANKER_MIN_SCORE",
+    "RERANKER_RELATIVE_RATIO",
+    "WEB_OFFLINE_COOLDOWN_SEC",
+    "WEB_REQUEST_TIMEOUT_SEC",
+    "WEB_SCRAPE_MAX_BYTES",
+    "WEB_SCRAPE_MAX_CHARS",
+    "WEB_SEARCH_REGION",
+    "WEB_SEARCH_SAFESEARCH"
+  ]
+}

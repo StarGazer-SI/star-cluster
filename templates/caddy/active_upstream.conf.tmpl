@@ -1,0 +1,15 @@
+# Atomically written by remctl on every Blue-Green rollout and persisted across reboots.
+@backend path /api/* /health /ready
+handle @backend {
+    reverse_proxy {{ .ActiveUpstream }} {
+{{- if and .SecretHeaderName .SecretHeaderValue }}
+        header_up {{ .SecretHeaderName }} {{ .SecretHeaderValue }}
+{{- end }}
+        header_up X-Real-IP {remote_host}
+        flush_interval -1
+        transport http {
+            read_timeout 0
+            write_timeout 0
+        }
+    }
+}
