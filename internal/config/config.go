@@ -494,8 +494,16 @@ func RenderEnvMap(intent ClusterIntent, secrets GeneratedSecrets, lock Lockfile,
 
 	// Embeddings (Index-Bound D6)
 	if intent.Services.Embeddings.Mode == ModeExternal {
-		env["EMBEDDING_MODEL_PROVIDER_URL"] = nonEmpty(intent.Services.Embeddings.ProviderURL, "https://api.openai.com/v1")
-		env["EMBEDDING_MODEL_API_KEY"] = strings.TrimSpace(intent.Services.Embeddings.APIKey)
+		embURL := strings.TrimSpace(intent.Services.Embeddings.ProviderURL)
+		embKey := strings.TrimSpace(intent.Services.Embeddings.APIKey)
+		if (embURL == "" || embURL == "http://ollama:11434/v1") && intent.Services.LLM.Mode == ModeExternal {
+			embURL = strings.TrimSpace(intent.Services.LLM.ProviderURL)
+			if embKey == "" {
+				embKey = strings.TrimSpace(intent.Services.LLM.APIKey)
+			}
+		}
+		env["EMBEDDING_MODEL_PROVIDER_URL"] = nonEmpty(embURL, "https://api.openai.com/v1")
+		env["EMBEDDING_MODEL_API_KEY"] = embKey
 	} else {
 		env["EMBEDDING_MODEL_PROVIDER_URL"] = nonEmpty(intent.Services.Embeddings.ProviderURL, "http://ollama:11434/v1")
 		env["EMBEDDING_MODEL_API_KEY"] = ""

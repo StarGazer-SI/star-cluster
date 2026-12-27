@@ -34,5 +34,3 @@ cd web-setup && npm install && npm run build && cd ..
 go test ./...
 go build -o bin/remctl ./cmd/remctl
 ```
-
-See [.AGENTS.DEVELOPMENT.PLAN/deployment_orchestration/README.md](.AGENTS.DEVELOPMENT.PLAN/deployment_orchestration/README.md) for the complete architecture and ADR log (**O1–O15**).

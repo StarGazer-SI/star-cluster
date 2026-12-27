@@ -66,12 +66,25 @@ func RunAll(ctx context.Context, intent config.ClusterIntent) []Result {
 	}
 
 	if intent.Services.Embeddings.Mode == config.ModeExternal {
-		results = append(results, CheckEmbeddings(ctx, intent.Services.Embeddings.ProviderURL, intent.Services.Embeddings.APIKey, intent.Services.Embeddings.Model))
+		embURL, embKey := resolveExternalEmbeddingProvider(intent)
+		results = append(results, CheckEmbeddings(ctx, embURL, embKey, intent.Services.Embeddings.Model))
 	} else {
 		results = append(results, Result{ID: "embeddings", Label: "Embeddings (Ollama)", Status: "ready", Detail: fmt.Sprintf("Local Ollama embedding model %s", intent.Services.Embeddings.Model)})
 	}
 
 	return results
+}
+
+func resolveExternalEmbeddingProvider(intent config.ClusterIntent) (string, string) {
+	embURL := strings.TrimSpace(intent.Services.Embeddings.ProviderURL)
+	embKey := strings.TrimSpace(intent.Services.Embeddings.APIKey)
+	if (embURL == "" || embURL == "http://ollama:11434/v1") && intent.Services.LLM.Mode == config.ModeExternal {
+		embURL = strings.TrimSpace(intent.Services.LLM.ProviderURL)
+		if embKey == "" {
+			embKey = strings.TrimSpace(intent.Services.LLM.APIKey)
+		}
+	}
+	return embURL, embKey
 }
 
 func checkDocker(ctx context.Context) Result {

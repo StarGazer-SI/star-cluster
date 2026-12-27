@@ -47,7 +47,7 @@ const NAV_ITEMS: Array<{ id: NavSection; label: string; icon: typeof Globe }> = 
   { id: 'superadmin', label: 'SuperAdmin', icon: UserCheck },
   { id: 'infra', label: 'Infrastructure', icon: Database },
   { id: 'models', label: 'Models & Vision', icon: Cpu },
-  { id: 'tier0', label: 'Advanced Tier 0', icon: Sliders },
+  { id: 'tier0', label: 'Advanced', icon: Sliders },
   { id: 'deploy', label: 'Verify & Deploy', icon: Play },
 ]
 
@@ -70,6 +70,7 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
   const [checkingModels, setCheckingModels] = useState(false)
   const [modelDownloadModalOpen, setModelDownloadModalOpen] = useState(false)
   const [pullingModels, setPullingModels] = useState(false)
+  const [separateEmbedProvider, setSeparateEmbedProvider] = useState(false)
 
   // Index-bound unlock modal state
   const [indexBoundUnlocked, setIndexBoundUnlocked] = useState(false)
@@ -964,8 +965,38 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                     managedLabel="Local Ollama"
                     externalLabel="Cloud / External API"
                     onChange={(m) => {
-                      updateServiceMode('llm', m)
-                      updateServiceMode('embeddings', m)
+                      setIntent((prev) => {
+                        if (!prev) return prev
+                        const nextLLMUrl =
+                          m === 'external'
+                            ? prev.services.llm.provider_url === 'http://ollama:11434/v1'
+                              ? 'https://api.openai.com/v1'
+                              : prev.services.llm.provider_url
+                            : 'http://ollama:11434/v1'
+                        const nextEmbedUrl =
+                          m === 'external'
+                            ? separateEmbedProvider &&
+                              prev.services.embeddings.provider_url !== 'http://ollama:11434/v1'
+                              ? prev.services.embeddings.provider_url
+                              : nextLLMUrl
+                            : 'http://ollama:11434/v1'
+                        return {
+                          ...prev,
+                          services: {
+                            ...prev.services,
+                            llm: { ...prev.services.llm, mode: m, provider_url: nextLLMUrl },
+                            embeddings: {
+                              ...prev.services.embeddings,
+                              mode: m,
+                              provider_url: nextEmbedUrl,
+                              api_key:
+                                m === 'external' && !separateEmbedProvider
+                                  ? prev.services.llm.api_key
+                                  : prev.services.embeddings.api_key,
+                            },
+                          },
+                        }
+                      })
                     }}
                   />
                 </div>
@@ -994,15 +1025,19 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                         <input
                           type="text"
                           value={intent.services.llm.provider_url}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            const val = e.target.value
                             setIntent({
                               ...intent,
                               services: {
                                 ...intent.services,
-                                llm: { ...intent.services.llm, provider_url: e.target.value },
+                                llm: { ...intent.services.llm, provider_url: val },
+                                embeddings: separateEmbedProvider
+                                  ? intent.services.embeddings
+                                  : { ...intent.services.embeddings, provider_url: val },
                               },
                             })
-                          }
+                          }}
                           placeholder="https://api.openai.com/v1"
                           className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
                         />
@@ -1012,15 +1047,19 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                         <input
                           type="password"
                           value={intent.services.llm.api_key}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            const val = e.target.value
                             setIntent({
                               ...intent,
                               services: {
                                 ...intent.services,
-                                llm: { ...intent.services.llm, api_key: e.target.value },
+                                llm: { ...intent.services.llm, api_key: val },
+                                embeddings: separateEmbedProvider
+                                  ? intent.services.embeddings
+                                  : { ...intent.services.embeddings, api_key: val },
                               },
                             })
-                          }
+                          }}
                           placeholder="sk-..."
                           className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
                         />
@@ -1072,6 +1111,86 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                     />
                   </label>
                 </div>
+
+                {intent.services.llm.mode === 'external' ? (
+                  <div className="space-y-3 border-t border-border-subtle pt-4">
+                    <label className="flex cursor-pointer items-center gap-2.5 text-sm text-ink-secondary">
+                      <input
+                        type="checkbox"
+                        checked={separateEmbedProvider}
+                        onChange={(e) => {
+                          const checked = e.target.checked
+                          setSeparateEmbedProvider(checked)
+                          if (!checked) {
+                            setIntent({
+                              ...intent,
+                              services: {
+                                ...intent.services,
+                                embeddings: {
+                                  ...intent.services.embeddings,
+                                  provider_url: intent.services.llm.provider_url,
+                                  api_key: intent.services.llm.api_key,
+                                },
+                              },
+                            })
+                          }
+                        }}
+                        className="h-4 w-4 accent-[var(--rem-accent)]"
+                      />
+                      <span>Use a separate provider URL / API key for Embeddings</span>
+                    </label>
+                    {separateEmbedProvider ? (
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <label className="block space-y-1.5">
+                          <span className="text-sm font-medium text-ink-primary">
+                            Embedding Provider Base URL
+                          </span>
+                          <input
+                            type="text"
+                            value={intent.services.embeddings.provider_url}
+                            onChange={(e) =>
+                              setIntent({
+                                ...intent,
+                                services: {
+                                  ...intent.services,
+                                  embeddings: {
+                                    ...intent.services.embeddings,
+                                    provider_url: e.target.value,
+                                  },
+                                },
+                              })
+                            }
+                            placeholder="https://api.openai.com/v1"
+                            className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
+                          />
+                        </label>
+                        <label className="block space-y-1.5">
+                          <span className="text-sm font-medium text-ink-primary">
+                            Embedding API Key
+                          </span>
+                          <input
+                            type="password"
+                            value={intent.services.embeddings.api_key}
+                            onChange={(e) =>
+                              setIntent({
+                                ...intent,
+                                services: {
+                                  ...intent.services,
+                                  embeddings: {
+                                    ...intent.services.embeddings,
+                                    api_key: e.target.value,
+                                  },
+                                },
+                              })
+                            }
+                            placeholder="sk-..."
+                            className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
+                          />
+                        </label>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
 
                 {intent.services.llm.mode === 'managed' ? (
                   <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-4">
