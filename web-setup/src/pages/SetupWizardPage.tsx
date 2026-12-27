@@ -95,7 +95,6 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
   const [checkingModels, setCheckingModels] = useState(false)
   const [modelDownloadModalOpen, setModelDownloadModalOpen] = useState(false)
   const [pullingModels, setPullingModels] = useState(false)
-  const [separateEmbedProvider, setSeparateEmbedProvider] = useState(false)
 
   // Index-bound unlock modal state
   const [indexBoundUnlocked, setIndexBoundUnlocked] = useState(false)
@@ -1352,58 +1351,15 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
               </section>
             ) : null}
 
-            {/* SECTION 4: Consolidated Models (LLM, Router, Embeddings & Reranker) */}
+            {/* SECTION 4: Models — 3 Independent Sections (Main LLM, Embedding Model, Reranker) */}
             {section === 'models' ? (
               <section className="space-y-6 rounded-2xl border border-border-subtle bg-surface-elevated p-5 sm:p-6">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div>
-                    <h2 className="text-base font-semibold text-ink-primary">
-                      Models (LLM, Embeddings &amp; Reranker)
-                    </h2>
-                    <p className="mt-1 text-sm text-ink-secondary">
-                      Configure all model pipelines in one place. Local models are{' '}
-                      <strong>never</strong> downloaded without your explicit confirmation.
-                    </p>
-                  </div>
-                  <ModeToggle
-                    mode={intent.services.llm.mode}
-                    managedLabel="Local Ollama"
-                    externalLabel="Cloud / External API"
-                    onChange={(m) => {
-                      setIntent((prev) => {
-                        if (!prev) return prev
-                        const nextLLMUrl =
-                          m === 'external'
-                            ? prev.services.llm.provider_url === 'http://ollama:11434/v1'
-                              ? 'https://api.openai.com/v1'
-                              : prev.services.llm.provider_url
-                            : 'http://ollama:11434/v1'
-                        const nextEmbedUrl =
-                          m === 'external'
-                            ? separateEmbedProvider &&
-                              prev.services.embeddings.provider_url !== 'http://ollama:11434/v1'
-                              ? prev.services.embeddings.provider_url
-                              : nextLLMUrl
-                            : 'http://ollama:11434/v1'
-                        return {
-                          ...prev,
-                          services: {
-                            ...prev.services,
-                            llm: { ...prev.services.llm, mode: m, provider_url: nextLLMUrl },
-                            embeddings: {
-                              ...prev.services.embeddings,
-                              mode: m,
-                              provider_url: nextEmbedUrl,
-                              api_key:
-                                m === 'external' && !separateEmbedProvider
-                                  ? prev.services.llm.api_key
-                                  : prev.services.embeddings.api_key,
-                            },
-                          },
-                        }
-                      })
-                    }}
-                  />
+                <div>
+                  <h2 className="text-base font-semibold text-ink-primary">Models</h2>
+                  <p className="mt-1 text-sm text-ink-secondary">
+                    Configure Main LLM, Embedding Model, and optional Reranker independently. Local
+                    models are <strong>never</strong> downloaded without your explicit confirmation.
+                  </p>
                 </div>
 
                 {/* Hardware summary strip */}
@@ -1411,296 +1367,269 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                   <div className="flex items-center gap-2">
                     <HardDrive className="h-4 w-4 text-accent" aria-hidden="true" />
                     <span>
-                      Detected hardware: <strong className="text-ink-primary">{bootstrap.hardware.gpu_name}</strong>{' '}
-                      (<span className="tabular-nums">{bootstrap.hardware.ram_gb} GB RAM</span>)
+                      Detected hardware:{' '}
+                      <strong className="text-ink-primary">{bootstrap.hardware.gpu_name}</strong> (
+                      <span className="tabular-nums">{bootstrap.hardware.ram_gb} GB RAM</span>)
                     </span>
                   </div>
                   <span className="font-mono text-ink-primary">
-                    Suggested: {bootstrap.hardware.recommended_llm} ({bootstrap.hardware.recommended_llm_size_gb} GB)
+                    Suggested local: {bootstrap.hardware.recommended_llm} (
+                    {bootstrap.hardware.recommended_llm_size_gb} GB)
                   </span>
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {intent.services.llm.mode === 'external' ? (
-                    <>
-                      <label className="block space-y-1.5">
-                        <span className="text-sm font-medium text-ink-primary">
-                          LLM Provider Base URL
-                        </span>
-                        <input
-                          type="text"
-                          value={intent.services.llm.provider_url}
-                          onChange={(e) => {
-                            const val = e.target.value
-                            setIntent({
-                              ...intent,
-                              services: {
-                                ...intent.services,
-                                llm: { ...intent.services.llm, provider_url: val },
-                                embeddings: separateEmbedProvider
-                                  ? intent.services.embeddings
-                                  : { ...intent.services.embeddings, provider_url: val },
-                              },
-                            })
-                          }}
-                          placeholder="https://api.openai.com/v1"
-                          className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
-                        />
-                      </label>
-                      <label className="block space-y-1.5">
-                        <span className="text-sm font-medium text-ink-primary">LLM API Key</span>
-                        <div className="relative flex items-center">
+                {/* 1. Main Multimodal LLM */}
+                <div className="space-y-4 border-t border-border-subtle pt-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-semibold text-ink-primary">
+                        Main Multimodal LLM
+                      </h3>
+                      <p className="mt-0.5 text-xs text-ink-secondary">
+                        Vision-capable primary chat &amp; document understanding model.
+                      </p>
+                    </div>
+                    <ModeToggle
+                      mode={intent.services.llm.mode}
+                      managedLabel="Local Ollama"
+                      externalLabel="Cloud / External API"
+                      onChange={(m) => {
+                        setIntent((prev) => {
+                          if (!prev) return prev
+                          const nextURL =
+                            m === 'external'
+                              ? prev.services.llm.provider_url === 'http://ollama:11434/v1'
+                                ? ''
+                                : prev.services.llm.provider_url
+                              : 'http://ollama:11434/v1'
+                          return {
+                            ...prev,
+                            services: {
+                              ...prev.services,
+                              llm: { ...prev.services.llm, mode: m, provider_url: nextURL },
+                            },
+                          }
+                        })
+                      }}
+                    />
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {intent.services.llm.mode === 'external' ? (
+                      <>
+                        <label className="block space-y-1.5">
+                          <span className="text-sm font-medium text-ink-primary">
+                            LLM Provider Base URL
+                          </span>
                           <input
-                            type={showLLMKey ? 'text' : 'password'}
-                            value={intent.services.llm.api_key}
-                            onChange={(e) => {
-                              const val = e.target.value
+                            type="text"
+                            value={intent.services.llm.provider_url}
+                            onChange={(e) =>
                               setIntent({
                                 ...intent,
                                 services: {
                                   ...intent.services,
-                                  llm: { ...intent.services.llm, api_key: val },
-                                  embeddings: separateEmbedProvider
-                                    ? intent.services.embeddings
-                                    : { ...intent.services.embeddings, api_key: val },
+                                  llm: { ...intent.services.llm, provider_url: e.target.value },
                                 },
                               })
-                            }}
-                            placeholder="sk-..."
-                            className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas pl-3 pr-11 font-mono text-xs text-ink-primary"
+                            }
+                            className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
                           />
-                          <button
-                            type="button"
-                            onClick={() => setShowLLMKey((v) => !v)}
-                            aria-label={showLLMKey ? 'Hide LLM API key' : 'Show LLM API key'}
-                            className="absolute right-0 flex h-11 w-11 items-center justify-center rounded-r-lg text-ink-muted hover:text-ink-primary"
-                          >
-                            {showLLMKey ? (
-                              <EyeOff className="h-4 w-4" aria-hidden="true" />
-                            ) : (
-                              <Eye className="h-4 w-4" aria-hidden="true" />
-                            )}
-                          </button>
-                        </div>
-                      </label>
-                    </>
-                  ) : null}
+                        </label>
+                        <label className="block space-y-1.5">
+                          <span className="text-sm font-medium text-ink-primary">LLM API Key</span>
+                          <div className="relative flex items-center">
+                            <input
+                              type={showLLMKey ? 'text' : 'password'}
+                              value={intent.services.llm.api_key}
+                              onChange={(e) =>
+                                setIntent({
+                                  ...intent,
+                                  services: {
+                                    ...intent.services,
+                                    llm: { ...intent.services.llm, api_key: e.target.value },
+                                  },
+                                })
+                              }
+                              className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas pl-3 pr-11 font-mono text-xs text-ink-primary"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowLLMKey((v) => !v)}
+                              aria-label={showLLMKey ? 'Hide LLM API key' : 'Show LLM API key'}
+                              className="absolute right-0 flex h-11 w-11 items-center justify-center rounded-r-lg text-ink-muted hover:text-ink-primary"
+                            >
+                              {showLLMKey ? (
+                                <EyeOff className="h-4 w-4" aria-hidden="true" />
+                              ) : (
+                                <Eye className="h-4 w-4" aria-hidden="true" />
+                              )}
+                            </button>
+                          </div>
+                        </label>
+                      </>
+                    ) : null}
 
-                  <label className="block space-y-1.5">
-                    <span className="text-sm font-medium text-ink-primary">
-                      Primary Vision-Capable Model
-                    </span>
-                    <input
-                      type="text"
-                      value={intent.services.llm.main_model}
-                      onChange={(e) =>
-                        setIntent({
-                          ...intent,
-                          services: {
-                            ...intent.services,
-                            llm: { ...intent.services.llm, main_model: e.target.value },
-                          },
-                        })
-                      }
-                      className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
-                    />
-                  </label>
-
-                  <label className="block space-y-1.5">
-                    <span className="text-sm font-medium text-ink-primary">
-                      Optional Router Model
-                    </span>
-                    <input
-                      type="text"
-                      value={intent.services.llm.router_model}
-                      onChange={(e) =>
-                        setIntent({
-                          ...intent,
-                          services: {
-                            ...intent.services,
-                            llm: { ...intent.services.llm, router_model: e.target.value },
-                          },
-                        })
-                      }
-                      placeholder="Blank defaults to Primary Model"
-                      className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
-                    />
-                  </label>
-
-                  <label className="block space-y-1.5">
-                    <span className="text-sm font-medium text-ink-primary">
-                      Image Delivery Mode
-                    </span>
-                    <select
-                      value={intent.services.llm.image_delivery}
-                      onChange={(e) =>
-                        setIntent({
-                          ...intent,
-                          services: {
-                            ...intent.services,
-                            llm: {
-                              ...intent.services.llm,
-                              image_delivery: e.target.value as 'auto' | 'base64' | 'presigned_url',
+                    <label className="block space-y-1.5">
+                      <span className="text-sm font-medium text-ink-primary">
+                        Primary Vision-Capable Model
+                      </span>
+                      <input
+                        type="text"
+                        value={intent.services.llm.main_model}
+                        onChange={(e) =>
+                          setIntent({
+                            ...intent,
+                            services: {
+                              ...intent.services,
+                              llm: { ...intent.services.llm, main_model: e.target.value },
                             },
-                          },
-                        })
-                      }
-                      className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 text-sm text-ink-primary"
-                    >
-                      <option value="auto">auto (Recommended)</option>
-                      <option value="base64">base64 (Inline images)</option>
-                      <option value="presigned_url">presigned_url (Public S3 links)</option>
-                    </select>
-                  </label>
+                          })
+                        }
+                        className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
+                      />
+                    </label>
 
-                  <label className="block space-y-1.5">
-                    <span className="flex items-center gap-1.5 text-sm font-medium text-ink-primary">
-                      <span>Embedding Model</span>
-                      {bootstrap.initialized && !indexBoundUnlocked ? (
-                        <Lock className="h-3.5 w-3.5 text-status-pending" aria-hidden="true" />
-                      ) : null}
-                    </span>
-                    <input
-                      type="text"
-                      disabled={bootstrap.initialized && !indexBoundUnlocked}
-                      value={intent.services.embeddings.model}
-                      onChange={(e) =>
-                        setIntent({
-                          ...intent,
-                          services: {
-                            ...intent.services,
-                            embeddings: { ...intent.services.embeddings, model: e.target.value },
-                          },
-                        })
-                      }
-                      className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary disabled:opacity-60"
-                    />
-                  </label>
-
-                  <label className="block space-y-1.5">
-                    <span className="text-sm font-medium text-ink-primary">
-                      Reasoning Effort (Optional)
-                    </span>
-                    <select
-                      value={intent.services.llm.reasoning_effort}
-                      onChange={(e) =>
-                        setIntent({
-                          ...intent,
-                          services: {
-                            ...intent.services,
-                            llm: {
-                              ...intent.services.llm,
-                              reasoning_effort: e.target.value as
-                                | ''
-                                | 'none'
-                                | 'minimal'
-                                | 'low'
-                                | 'medium'
-                                | 'high',
+                    <label className="block space-y-1.5">
+                      <span className="text-sm font-medium text-ink-primary">
+                        Optional Router Model
+                      </span>
+                      <input
+                        type="text"
+                        value={intent.services.llm.router_model}
+                        onChange={(e) =>
+                          setIntent({
+                            ...intent,
+                            services: {
+                              ...intent.services,
+                              llm: { ...intent.services.llm, router_model: e.target.value },
                             },
-                          },
-                        })
-                      }
-                      className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 text-sm text-ink-primary"
-                    >
-                      <option value="">Omit (Provider default)</option>
-                      <option value="none">none</option>
-                      <option value="minimal">minimal</option>
-                      <option value="low">low</option>
-                      <option value="medium">medium</option>
-                      <option value="high">high</option>
-                    </select>
-                  </label>
+                          })
+                        }
+                        placeholder="Blank defaults to Primary Model"
+                        className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
+                      />
+                    </label>
 
-                  <label className="block space-y-1.5">
-                    <span className="flex items-center gap-1.5 text-sm font-medium text-ink-primary">
-                      <span>Embedding Dimensions (Optional)</span>
-                      {bootstrap.initialized && !indexBoundUnlocked ? (
-                        <Lock className="h-3.5 w-3.5 text-status-pending" aria-hidden="true" />
-                      ) : null}
-                    </span>
-                    <input
-                      type="text"
-                      disabled={bootstrap.initialized && !indexBoundUnlocked}
-                      value={intent.services.embeddings.dimensions}
-                      onChange={(e) =>
-                        setIntent({
-                          ...intent,
-                          services: {
-                            ...intent.services,
-                            embeddings: {
-                              ...intent.services.embeddings,
-                              dimensions: e.target.value,
+                    <label className="block space-y-1.5">
+                      <span className="text-sm font-medium text-ink-primary">
+                        Image Delivery Mode
+                      </span>
+                      <select
+                        value={intent.services.llm.image_delivery}
+                        onChange={(e) =>
+                          setIntent({
+                            ...intent,
+                            services: {
+                              ...intent.services,
+                              llm: {
+                                ...intent.services.llm,
+                                image_delivery: e.target.value as
+                                  | 'auto'
+                                  | 'base64'
+                                  | 'presigned_url',
+                              },
                             },
-                          },
-                        })
-                      }
-                      placeholder="Auto-detected (e.g. 768, 1536, 3072)"
-                      className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary disabled:opacity-60"
-                    />
-                  </label>
+                          })
+                        }
+                        className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 text-sm text-ink-primary"
+                      >
+                        <option value="auto">auto (Recommended)</option>
+                        <option value="base64">base64 (Inline images)</option>
+                        <option value="presigned_url">presigned_url (Public S3 links)</option>
+                      </select>
+                    </label>
+
+                    <label className="block space-y-1.5">
+                      <span className="text-sm font-medium text-ink-primary">
+                        Reasoning Effort (Optional)
+                      </span>
+                      <select
+                        value={intent.services.llm.reasoning_effort}
+                        onChange={(e) =>
+                          setIntent({
+                            ...intent,
+                            services: {
+                              ...intent.services,
+                              llm: {
+                                ...intent.services.llm,
+                                reasoning_effort: e.target.value as
+                                  | ''
+                                  | 'none'
+                                  | 'minimal'
+                                  | 'low'
+                                  | 'medium'
+                                  | 'high',
+                              },
+                            },
+                          })
+                        }
+                        className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 text-sm text-ink-primary"
+                      >
+                        <option value="">Omit (Provider default)</option>
+                        <option value="none">none</option>
+                        <option value="minimal">minimal</option>
+                        <option value="low">low</option>
+                        <option value="medium">medium</option>
+                        <option value="high">high</option>
+                      </select>
+                    </label>
+                  </div>
                 </div>
 
-                <label className="flex cursor-pointer items-center gap-2.5 text-xs text-ink-secondary">
-                  <input
-                    type="checkbox"
-                    disabled={bootstrap.initialized && !indexBoundUnlocked}
-                    checked={intent.services.embeddings.send_dimensions}
-                    onChange={(e) =>
-                      setIntent({
-                        ...intent,
-                        services: {
-                          ...intent.services,
-                          embeddings: {
-                            ...intent.services.embeddings,
-                            send_dimensions: e.target.checked,
-                          },
-                        },
-                      })
-                    }
-                    className="h-4 w-4 accent-[var(--rem-accent)] disabled:opacity-60"
-                  />
-                  <span>
-                    Send <code className="font-mono">dimensions</code> parameter in embedding
-                    requests (enable only for Matryoshka-capable providers)
-                  </span>
-                </label>
-
-                {intent.services.llm.mode === 'external' ? (
-                  <div className="space-y-3 border-t border-border-subtle pt-4">
-                    <label className="flex cursor-pointer items-center gap-2.5 text-sm text-ink-secondary">
-                      <input
-                        type="checkbox"
-                        checked={separateEmbedProvider}
-                        onChange={(e) => {
-                          const checked = e.target.checked
-                          setSeparateEmbedProvider(checked)
-                          if (!checked) {
-                            setIntent({
-                              ...intent,
-                              services: {
-                                ...intent.services,
-                                embeddings: {
-                                  ...intent.services.embeddings,
-                                  provider_url: intent.services.llm.provider_url,
-                                  api_key: intent.services.llm.api_key,
-                                },
+                {/* 2. Embedding Model (Completely Independent) */}
+                <div className="space-y-4 border-t border-border-subtle pt-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="flex items-center gap-1.5 text-sm font-semibold text-ink-primary">
+                        <span>Embedding Model</span>
+                        {bootstrap.initialized && !indexBoundUnlocked ? (
+                          <Lock className="h-3.5 w-3.5 text-status-pending" aria-hidden="true" />
+                        ) : null}
+                      </h3>
+                      <p className="mt-0.5 text-xs text-ink-secondary">
+                        Independent dense embedding provider and model for Qdrant semantic search.
+                      </p>
+                    </div>
+                    <ModeToggle
+                      mode={intent.services.embeddings.mode}
+                      managedLabel="Local Ollama"
+                      externalLabel="Cloud / External API"
+                      onChange={(m) => {
+                        setIntent((prev) => {
+                          if (!prev) return prev
+                          const nextURL =
+                            m === 'external'
+                              ? prev.services.embeddings.provider_url === 'http://ollama:11434/v1'
+                                ? ''
+                                : prev.services.embeddings.provider_url
+                              : 'http://ollama:11434/v1'
+                          return {
+                            ...prev,
+                            services: {
+                              ...prev.services,
+                              embeddings: {
+                                ...prev.services.embeddings,
+                                mode: m,
+                                provider_url: nextURL,
                               },
-                            })
+                            },
                           }
-                        }}
-                        className="h-4 w-4 accent-[var(--rem-accent)]"
-                      />
-                      <span>Use a separate provider URL / API key for Embeddings</span>
-                    </label>
-                    {separateEmbedProvider ? (
-                      <div className="grid gap-4 sm:grid-cols-2">
+                        })
+                      }}
+                    />
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {intent.services.embeddings.mode === 'external' ? (
+                      <>
                         <label className="block space-y-1.5">
                           <span className="text-sm font-medium text-ink-primary">
                             Embedding Provider Base URL
                           </span>
                           <input
                             type="text"
+                            disabled={bootstrap.initialized && !indexBoundUnlocked}
                             value={intent.services.embeddings.provider_url}
                             onChange={(e) =>
                               setIntent({
@@ -1714,8 +1643,7 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                                 },
                               })
                             }
-                            placeholder="https://api.openai.com/v1"
-                            className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
+                            className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary disabled:opacity-60"
                           />
                         </label>
                         <label className="block space-y-1.5">
@@ -1738,7 +1666,6 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                                   },
                                 })
                               }
-                              placeholder="sk-..."
                               className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas pl-3 pr-11 font-mono text-xs text-ink-primary"
                             />
                             <button
@@ -1757,12 +1684,81 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                             </button>
                           </div>
                         </label>
-                      </div>
+                      </>
                     ) : null}
-                  </div>
-                ) : null}
 
-                {/* Reranker Configuration (Optional — Off by default, never auto-downloads) */}
+                    <label className="block space-y-1.5">
+                      <span className="text-sm font-medium text-ink-primary">Embedding Model</span>
+                      <input
+                        type="text"
+                        disabled={bootstrap.initialized && !indexBoundUnlocked}
+                        value={intent.services.embeddings.model}
+                        onChange={(e) =>
+                          setIntent({
+                            ...intent,
+                            services: {
+                              ...intent.services,
+                              embeddings: { ...intent.services.embeddings, model: e.target.value },
+                            },
+                          })
+                        }
+                        className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary disabled:opacity-60"
+                      />
+                    </label>
+
+                    <label className="block space-y-1.5">
+                      <span className="text-sm font-medium text-ink-primary">
+                        Embedding Dimensions (Optional)
+                      </span>
+                      <input
+                        type="text"
+                        disabled={bootstrap.initialized && !indexBoundUnlocked}
+                        value={intent.services.embeddings.dimensions}
+                        onChange={(e) =>
+                          setIntent({
+                            ...intent,
+                            services: {
+                              ...intent.services,
+                              embeddings: {
+                                ...intent.services.embeddings,
+                                dimensions: e.target.value,
+                              },
+                            },
+                          })
+                        }
+                        placeholder="Auto-detected (e.g. 768, 1536, 3072)"
+                        className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary disabled:opacity-60"
+                      />
+                    </label>
+                  </div>
+
+                  <label className="flex cursor-pointer items-center gap-2.5 text-xs text-ink-secondary">
+                    <input
+                      type="checkbox"
+                      disabled={bootstrap.initialized && !indexBoundUnlocked}
+                      checked={intent.services.embeddings.send_dimensions}
+                      onChange={(e) =>
+                        setIntent({
+                          ...intent,
+                          services: {
+                            ...intent.services,
+                            embeddings: {
+                              ...intent.services.embeddings,
+                              send_dimensions: e.target.checked,
+                            },
+                          },
+                        })
+                      }
+                      className="h-4 w-4 accent-[var(--rem-accent)] disabled:opacity-60"
+                    />
+                    <span>
+                      Send <code className="font-mono">dimensions</code> parameter in embedding
+                      requests (enable only for Matryoshka-capable providers)
+                    </span>
+                  </label>
+                </div>
+
+                {/* 3. Reranker Configuration (Optional — Off by default, never auto-downloads) */}
                 <div className="space-y-4 border-t border-border-subtle pt-5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -1850,7 +1846,6 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                                 },
                               })
                             }
-                            placeholder="rerank-v3.5 or jina-reranker-v2-base-multilingual"
                             className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
                           />
                         </label>
@@ -1875,7 +1870,6 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                                   },
                                 })
                               }
-                              placeholder="cohere, jina_ai, voyage"
                               className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
                             />
                           </label>
@@ -1902,7 +1896,6 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                                     },
                                   })
                                 }
-                                placeholder="https://api.cohere.com/v1/rerank"
                                 className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
                               />
                             </label>
@@ -1955,7 +1948,8 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                   ) : null}
                 </div>
 
-                {intent.services.llm.mode === 'managed' ? (
+                {intent.services.llm.mode === 'managed' ||
+                intent.services.embeddings.mode === 'managed' ? (
                   <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-4">
                     <p className="text-sm text-ink-secondary">
                       Check whether these models are already present in Ollama before deploying.

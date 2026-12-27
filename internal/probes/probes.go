@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -183,7 +184,7 @@ func CheckVisionLLM(ctx context.Context, baseURL, apiKey, model string) Result {
 	endpoint := strings.TrimRight(baseURL, "/") + "/chat/completions"
 	payload := map[string]any{
 		"model":       model,
-		"max_tokens":  1,
+		"max_tokens":  16,
 		"temperature": 0.0,
 		"messages": []map[string]any{
 			{
@@ -204,18 +205,19 @@ func CheckVisionLLM(ctx context.Context, baseURL, apiKey, model string) Result {
 	if strings.TrimSpace(apiKey) != "" {
 		req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(apiKey))
 	}
-	client := &http.Client{Timeout: 15 * time.Second}
+	client := &http.Client{Timeout: 20 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
 		return Result{ID: "vision", Label: "Multimodal Vision Probe", Status: "error", Detail: err.Error(), Remediation: "Verify LLM_PROVIDER_URL and network access."}
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
+		errSnippet := readSnippet(resp.Body, 240)
 		return Result{
 			ID:          "vision",
 			Label:       "Multimodal Vision Probe",
 			Status:      "error",
-			Detail:      fmt.Sprintf("Model %s rejected 1x1 PNG vision probe (HTTP %d)", model, resp.StatusCode),
+			Detail:      fmt.Sprintf("Model %s rejected 1x1 PNG vision probe (HTTP %d): %s", model, resp.StatusCode, errSnippet),
 			Remediation: "Rem requires a vision-capable multimodal model (e.g. gpt-4o-mini, gemini-2.5-flash, qwen2.5vl:7b).",
 		}
 	}
@@ -234,14 +236,15 @@ func CheckEmbeddings(ctx context.Context, baseURL, apiKey, model string) Result 
 	if strings.TrimSpace(apiKey) != "" {
 		req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(apiKey))
 	}
-	client := &http.Client{Timeout: 12 * time.Second}
+	client := &http.Client{Timeout: 15 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
 		return Result{ID: "embeddings", Label: "Embeddings Probe", Status: "error", Detail: err.Error()}
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		return Result{ID: "embeddings", Label: "Embeddings Probe", Status: "error", Detail: fmt.Sprintf("HTTP %d from %s", resp.StatusCode, endpoint)}
+		errSnippet := readSnippet(resp.Body, 240)
+		return Result{ID: "embeddings", Label: "Embeddings Probe", Status: "error", Detail: fmt.Sprintf("HTTP %d from %s: %s", resp.StatusCode, endpoint, errSnippet)}
 	}
 	var body struct {
 		Data []struct {
@@ -254,6 +257,11 @@ func CheckEmbeddings(ctx context.Context, baseURL, apiKey, model string) Result 
 		dim = len(body.Data[0].Embedding)
 	}
 	return Result{ID: "embeddings", Label: "Embeddings Probe", Status: "ready", Detail: fmt.Sprintf("Model %s OK (detected %d dims)", model, dim)}
+}
+
+func readSnippet(r io.Reader, limit int64) string {
+	b, _ := io.ReadAll(io.LimitReader(r, limit))
+	return strings.TrimSpace(string(b))
 }
 
 // WaitForReady polls GET /ready until HTTP 200 or context timeout.

@@ -167,8 +167,12 @@ export async function fetchBootstrap(): Promise<{ data: OpsBootstrapResponse; pr
   try {
     const data = await opsFetch<OpsBootstrapResponse>('/api/ops/bootstrap')
     return { data, previewMode: false }
-  } catch {
-    return { data: DEMO_BOOTSTRAP, previewMode: true }
+  } catch (err) {
+    // Only allow standalone DEMO_BOOTSTRAP preview during local `vite dev` — NEVER in production remctl builds
+    if (import.meta.env.DEV) {
+      return { data: DEMO_BOOTSTRAP, previewMode: true }
+    }
+    throw err
   }
 }
 
