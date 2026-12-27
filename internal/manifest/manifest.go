@@ -11,7 +11,7 @@ import (
 )
 
 var (
-	ErrTierMinus1Forbidden = errors.New("tier -1 tuning variable is managed by Project Rem Admin UI, not Tier 0")
+	ErrTierMinus1Forbidden = errors.New("tier -1 tuning variable is managed by Rem Admin UI, not Tier 0")
 	ErrUnknownTier0Key     = errors.New("unknown Tier 0 environment variable")
 	ErrIndexBoundLocked    = errors.New("index-bound variable is locked after initial deployment")
 )
@@ -93,7 +93,7 @@ func (m *Manifest) ValidateMutation(key string, initialized bool, forceReindexAc
 	key = strings.TrimSpace(key)
 	if m.IsTierMinus1Excluded(key) {
 		return fmt.Errorf(
-			"%w: %s — tune it live without restart in Project Rem Admin Settings (/api/private/admin/system/config) or via SYSTEM_CONFIG_SEED_PATH",
+			"%w: %s — tune it live without restart in Rem Admin Settings (/api/private/admin/system/config) or via SYSTEM_CONFIG_SEED_PATH",
 			ErrTierMinus1Forbidden,
 			key,
 		)

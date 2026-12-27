@@ -210,7 +210,7 @@ func Execute(ctx context.Context, opts Options) error {
 		_ = probes.WaitForReady(edgeCtx, fmt.Sprintf("http://127.0.0.1:%d/ready", port), "", "")
 	}
 
-	logf("[done] Project Rem is live on slot api-%s!", targetSlot)
+	logf("[done] Rem is live on slot api-%s!", targetSlot)
 	return nil
 }
 

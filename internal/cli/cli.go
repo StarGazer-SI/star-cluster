@@ -159,7 +159,7 @@ func cmdInit(ctx context.Context, remHome string, m *manifest.Manifest, lock con
 	intent.OfflineMode = *offline
 	intent.Autostart = !*noAutostart
 
-	fmt.Println("Project Rem — Interactive Setup Wizard (Star Cluster)")
+	fmt.Println("Rem — Interactive Setup Wizard (Star Cluster)")
 	fmt.Printf("State directory: %s\n\n", remHome)
 
 	intent.Domain = promptDefault(reader, "Primary domain ('localhost' for local HTTP or e.g. rem.example.com)", "localhost")
@@ -295,7 +295,7 @@ func cmdConfig(remHome string, m *manifest.Manifest, lock config.Lockfile, args 
 		}
 		k := args[1]
 		if m.IsTierMinus1Excluded(k) {
-			fmt.Fprintf(os.Stderr, "%s is a Tier -1 variable managed inside Project Rem Admin Settings, not Tier 0.\n", k)
+			fmt.Fprintf(os.Stderr, "%s is a Tier -1 variable managed inside Rem Admin Settings, not Tier 0.\n", k)
 			return 2
 		}
 		env := config.RenderEnvMap(intent, secrets, lock, remHome)
@@ -464,7 +464,7 @@ func cmdUp(ctx context.Context, remHome string, lock config.Lockfile, args []str
 			return 1
 		}
 	}
-	fmt.Printf("Project Rem is up (release %s, active slot: api-%s).\n", lock.ReleaseVersion, slot)
+	fmt.Printf("Rem is up (release %s, active slot: api-%s).\n", lock.ReleaseVersion, slot)
 	return 0
 }
 
@@ -528,10 +528,10 @@ func cmdStatus(remHome string) int {
 	st := config.LoadState(remHome)
 	intent, err := config.LoadIntent(remHome)
 	if err != nil {
-		fmt.Printf("Project Rem is not initialized at %s. Run 'remctl init'.\n", remHome)
+		fmt.Printf("Rem is not initialized at %s. Run 'remctl init'.\n", remHome)
 		return 0
 	}
-	fmt.Printf("Project Rem Status (%s)\n", remHome)
+	fmt.Printf("Rem Status (%s)\n", remHome)
 	fmt.Printf("  Initialized:  %v\n", st.Initialized)
 	fmt.Printf("  Release:      %s\n", st.ReleaseVersion)
 	fmt.Printf("  Active Slot:  %s\n", st.ActiveSlot)
@@ -677,7 +677,7 @@ func promptChoice(r *bufio.Reader, label, def string) string {
 }
 
 func printUsage() {
-	fmt.Print(`remctl — Project Rem Star Cluster Orchestrator
+	fmt.Print(`remctl — Rem Star Cluster Orchestrator
 
 Usage:
   remctl [--dir <path>] <command> [flags]

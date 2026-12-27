@@ -182,7 +182,7 @@ func CheckVisionLLM(ctx context.Context, baseURL, apiKey, model string) Result {
 			Label:       "Multimodal Vision Probe",
 			Status:      "error",
 			Detail:      fmt.Sprintf("Model %s rejected 1x1 PNG vision probe (HTTP %d)", model, resp.StatusCode),
-			Remediation: "Project Rem requires a vision-capable multimodal model (e.g. gpt-4o-mini, gemini-2.5-flash, qwen2.5vl:7b).",
+			Remediation: "Rem requires a vision-capable multimodal model (e.g. gpt-4o-mini, gemini-2.5-flash, qwen2.5vl:7b).",
 		}
 	}
 	return Result{ID: "vision", Label: "Multimodal Vision Probe", Status: "ready", Detail: fmt.Sprintf("Model %s accepted 1x1 PNG multimodal input", model)}

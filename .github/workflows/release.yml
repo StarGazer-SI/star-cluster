@@ -56,19 +56,21 @@ jobs:
           npm ci
           npm run build
           Pop-Location
+          go run github.com/akavel/rsrc@v0.10.2 -ico packaging/wix/rem.ico -arch amd64 -o cmd/remctl/rsrc_windows_amd64.syso
           go build -ldflags="-s -w" -o dist/remctl.exe ./cmd/remctl
+          Remove-Item cmd/remctl/rsrc_windows_amd64.syso -ErrorAction SilentlyContinue
       - name: Build WiX v4 MSI installer
         shell: pwsh
         run: |
           dotnet tool install --global wix --version 4.*
           $ver = ("${{ github.ref_name }}" -replace '^v','').Split('-')[0]
           if (-not ($ver -match '^\d+\.\d+\.\d+$')) { $ver = "0.1.0" }
-          wix build packaging/wix/remctl.wxs -d ProductVersion=$ver -d RemctlBinaryPath=dist/remctl.exe -o dist/ProjectRem-Setup-$ver-x64.msi
+          wix build packaging/wix/remctl.wxs -d ProductVersion=$ver -d RemctlBinaryPath=dist/remctl.exe -o dist/Rem-Setup-$ver-x64.msi
       - name: Upload MSI to Release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${{ github.ref_name }}" dist/ProjectRem-Setup-*.msi --clobber
+        run: gh release upload "${{ github.ref_name }}" dist/Rem-Setup-*.msi --clobber
 
   macos-pkg:
     needs: release
@@ -90,9 +92,9 @@ jobs:
           mkdir -p pkgroot/usr/local/bin
           GOOS=darwin GOARCH=arm64 go build -ldflags="-s -w" -o pkgroot/usr/local/bin/remctl ./cmd/remctl
           chmod +x pkgroot/usr/local/bin/remctl
-          pkgbuild --root pkgroot --identifier com.stargazer.remctl --version "${VER:-0.1.0}" --install-location / "ProjectRem-Setup-${VER:-0.1.0}-arm64.pkg"
+          pkgbuild --root pkgroot --identifier com.stargazer.remctl --version "${VER:-0.1.0}" --install-location / "Rem-Setup-${VER:-0.1.0}-arm64.pkg"
       - name: Upload macOS .pkg to Release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${{ github.ref_name }}" ProjectRem-Setup-*.pkg --clobber
+        run: gh release upload "${{ github.ref_name }}" Rem-Setup-*.pkg --clobber

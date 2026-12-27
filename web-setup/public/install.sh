@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
-# Project Rem — Star Cluster Installer (Linux & macOS)
-# Usage: curl -fsSL https://get.projectrem.dev/install.sh | sh
+# Rem — Star Cluster Installer (Linux & macOS)
+# Usage: curl -fsSL https://get.rem.dev/install.sh | sh
 set -eu
 
 REPO="${REM_RELEASE_REPO:-StarGazer-SI/star-cluster}"
@@ -99,7 +99,7 @@ main() {
 
     if check_docker; then
         if [ -n "${DISPLAY:-}" ] || [ "$OS" = "darwin" ]; then
-            say "Launching Project Rem local Setup Wizard..."
+            say "Launching Rem local Setup Wizard..."
             exec "${INSTALL_DIR}/remctl" init --web
         else
             say "Headless server detected. Run 'remctl init' for TUI setup or 'remctl init --web' via SSH tunnel."

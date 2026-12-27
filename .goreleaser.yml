@@ -35,8 +35,8 @@ nfpms:
     package_name: remctl
     vendor: StarGazer-SI
     homepage: https://github.com/StarGazer-SI/star-cluster
-    maintainer: StarGazer-SI <ops@projectrem.dev>
-    description: Project Rem Star Cluster Deployment & Tier 0 Orchestrator
+    maintainer: StarGazer-SI <ops@rem.dev>
+    description: Rem Star Cluster Deployment & Tier 0 Orchestrator
     license: MIT
     formats:
       - deb
@@ -53,5 +53,6 @@ release:
   github:
     owner: StarGazer-SI
     name: star-cluster
+  replace_existing_artifacts: true
   draft: false
   prerelease: auto

@@ -313,7 +313,7 @@ func (s *Server) ListenAndServe(ctx context.Context, openBrowser bool) error {
 		return fmt.Errorf("bind %s: %w", addr, err)
 	}
 	url := fmt.Sprintf("http://%s/?token=%s", ln.Addr().String(), s.Token)
-	fmt.Printf("\nProject Rem Local Setup & Control UI\n")
+	fmt.Printf("\nRem Local Setup & Control UI\n")
 	fmt.Printf("  URL:        %s\n", url)
 	fmt.Printf("  SSH Tunnel: ssh -L %d:127.0.0.1:%d <user>@<server-ip>\n", s.Port, s.Port)
 	fmt.Printf("  Press Ctrl+C to stop.\n\n")

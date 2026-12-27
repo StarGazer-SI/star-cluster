@@ -94,7 +94,7 @@ export function DownloadPage({ onOpenSetup }: DownloadPageProps) {
         downloadUrl: findAssetUrl(
           release,
           [/\.msi$/i, /remctl_windows_amd64\.zip$/i],
-          `ProjectRem-Setup-${v}-x64.msi`,
+          `Rem-Setup-${v}-x64.msi`,
         ),
         cliCommand: `irm ${siteOrigin}/install.ps1 | iex`,
         altPackageLabel: 'Direct Portable Archive (.zip)',
@@ -109,7 +109,7 @@ export function DownloadPage({ onOpenSetup }: DownloadPageProps) {
         downloadUrl: findAssetUrl(
           release,
           [/\.pkg$/i, /remctl_darwin_arm64\.tar\.gz$/i],
-          `ProjectRem-Setup-${v}-arm64.pkg`,
+          `Rem-Setup-${v}-arm64.pkg`,
         ),
         cliCommand: `curl -fsSL ${siteOrigin}/install.sh | sh`,
         altPackageLabel: 'Direct Archive (Apple Silicon)',
@@ -150,18 +150,25 @@ export function DownloadPage({ onOpenSetup }: DownloadPageProps) {
     <div className="min-h-dvh bg-surface-canvas text-ink-primary">
       <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border-subtle pb-6">
-          <div>
-            <p className="font-mono text-xs font-medium tracking-wide text-accent uppercase">
-              Project Rem · Release {release.tag}
-            </p>
-            <h1 className="mt-1.5 font-serif text-3xl font-medium tracking-tight text-ink-primary">
-              Install Project Rem
-            </h1>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-secondary">
-              Download the guided installer for your system. It checks Docker readiness, installs the
-              local orchestrator, configures reboot recovery, and opens your private browser setup
-              wizard.
-            </p>
+          <div className="flex items-start gap-4">
+            <img
+              src="/favicon.png"
+              alt="Rem"
+              className="mt-0.5 h-12 w-12 shrink-0 rounded-2xl border border-border-subtle bg-surface-elevated object-cover"
+            />
+            <div>
+              <p className="font-mono text-xs font-medium tracking-wide text-accent uppercase">
+                Rem · Release {release.tag}
+              </p>
+              <h1 className="mt-1 font-serif text-3xl font-medium tracking-tight text-ink-primary">
+                Install Rem
+              </h1>
+              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-secondary">
+                Download the guided installer for your system. It checks Docker readiness, installs the
+                local orchestrator, configures reboot recovery, and opens your private browser setup
+                wizard.
+              </p>
+            </div>
           </div>
           {onOpenSetup ? (
             <button
@@ -302,7 +309,7 @@ export function DownloadPage({ onOpenSetup }: DownloadPageProps) {
             {
               step: '03',
               title: 'Verify & Launch',
-              body: 'Tests every connection (database, vector store, storage, and vision model), creates your SuperAdmin account, and starts Project Rem behind automatic HTTPS.',
+              body: 'Tests every connection (database, vector store, storage, and vision model), creates your SuperAdmin account, and starts Rem behind automatic HTTPS.',
             },
           ].map((item) => (
             <div key={item.step}>

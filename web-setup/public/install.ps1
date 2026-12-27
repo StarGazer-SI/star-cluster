@@ -1,10 +1,10 @@
-﻿# Project Rem — Star Cluster Installer (Windows PowerShell)
-# Usage: irm https://get.projectrem.dev/install.ps1 | iex
+﻿# Rem — Star Cluster Installer (Windows PowerShell)
+# Usage: irm https://get.rem.dev/install.ps1 | iex
 $ErrorActionPreference = "Stop"
 
 $Repo = if ($env:REM_RELEASE_REPO) { $env:REM_RELEASE_REPO } else { "StarGazer-SI/star-cluster" }
 $Version = if ($env:REM_VERSION) { $env:REM_VERSION } else { "latest" }
-$InstallDir = Join-Path $env:LOCALAPPDATA "Programs\ProjectRem"
+$InstallDir = Join-Path $env:LOCALAPPDATA "Programs\Rem"
 
 function Write-Info($msg) { Write-Host "[rem-install] $msg" -ForegroundColor Cyan }
 
@@ -57,7 +57,7 @@ try {
         return
     }
 
-    Write-Info "Launching Project Rem Setup Wizard in your browser..."
+    Write-Info "Launching Rem Setup Wizard in your browser..."
     & (Join-Path $InstallDir "remctl.exe") init --web
 } finally {
     Remove-Item -Path $TmpDir -Recurse -Force -ErrorAction SilentlyContinue

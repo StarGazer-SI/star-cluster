@@ -21,7 +21,7 @@ func Install(remHome string) (string, error) {
 	switch runtime.GOOS {
 	case "linux":
 		unit := fmt.Sprintf(`[Unit]
-Description=Project Rem Star Cluster Orchestrator
+Description=Rem Star Cluster Orchestrator
 After=docker.service network-online.target
 Requires=docker.service
 
@@ -76,11 +76,11 @@ WantedBy=multi-user.target
 
 	case "windows":
 		taskCmd := fmt.Sprintf(`"%s" --dir "%s" up --wait`, exe, remHome)
-		cmd := exec.Command("schtasks", "/Create", "/F", "/SC", "ONLOGON", "/TN", "ProjectRemCluster", "/TR", taskCmd)
+		cmd := exec.Command("schtasks", "/Create", "/F", "/SC", "ONLOGON", "/TN", "RemCluster", "/TR", taskCmd)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			return "", fmt.Errorf("schtasks create failed: %s (%w)", string(out), err)
 		}
-		return "Registered Windows Task Scheduler auto-start task 'ProjectRemCluster'", nil
+		return "Registered Windows Task Scheduler auto-start task 'RemCluster'", nil
 
 	default:
 		return "", fmt.Errorf("unsupported OS for service installation: %s", runtime.GOOS)
@@ -101,8 +101,8 @@ func Uninstall() (string, error) {
 		_ = os.Remove(plistPath)
 		return "Removed macOS LaunchAgent", nil
 	case "windows":
-		_ = exec.Command("schtasks", "/Delete", "/F", "/TN", "ProjectRemCluster").Run()
-		return "Removed Windows Task Scheduler task 'ProjectRemCluster'", nil
+		_ = exec.Command("schtasks", "/Delete", "/F", "/TN", "RemCluster").Run()
+		return "Removed Windows Task Scheduler task 'RemCluster'", nil
 	default:
 		return "", fmt.Errorf("unsupported OS: %s", runtime.GOOS)
 	}

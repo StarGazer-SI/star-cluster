@@ -374,9 +374,16 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
     <div className="flex h-full flex-col bg-surface-sidebar">
       <div className="border-b border-border-subtle px-4 py-4">
         <div className="flex items-center justify-between gap-2">
-          <div>
-            <p className="font-serif text-lg font-medium text-ink-primary">Project Rem</p>
-            <p className="font-mono text-xs text-ink-muted">Deployment Control · v{bootstrap.version}</p>
+          <div className="flex items-center gap-2.5">
+            <img
+              src="/favicon.png"
+              alt="Rem"
+              className="h-9 w-9 shrink-0 rounded-xl border border-border-subtle bg-surface-elevated object-cover"
+            />
+            <div>
+              <p className="font-serif text-lg font-medium leading-tight text-ink-primary">Rem</p>
+              <p className="font-mono text-xs text-ink-muted">Control · v{bootstrap.version}</p>
+            </div>
           </div>
           <button
             type="button"
@@ -619,7 +626,7 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                       </p>
                       <p className="mt-0.5 text-sm text-ink-secondary">
                         Registers an OS startup service and persists the active Blue/Green slot to
-                        disk so Project Rem returns online automatically whenever the server restarts.
+                        disk so Rem returns online automatically whenever the server restarts.
                       </p>
                     </div>
                   </label>
@@ -955,7 +962,7 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                       Unified Multimodal LLM &amp; Embeddings
                     </h2>
                     <p className="mt-1 text-sm text-ink-secondary">
-                      Project Rem uses one vision-capable model for chat, attachments, and PDF
+                      Rem uses one vision-capable model for chat, attachments, and PDF
                       images. Local models are <strong>never</strong> downloaded without your
                       explicit confirmation.
                     </p>
@@ -1373,7 +1380,7 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                   <pre className="mt-3 max-h-64 overflow-auto rounded-xl border border-border-subtle bg-surface-sidebar p-3.5 font-mono text-xs leading-relaxed text-ink-primary">
                     {logs.length > 0
                       ? logs.join('\n')
-                      : 'Ready. Click Deploy to run migrations, seed your SuperAdmin account, and start Project Rem.'}
+                      : 'Ready. Click Deploy to run migrations, seed your SuperAdmin account, and start Rem.'}
                   </pre>
                 </div>
 

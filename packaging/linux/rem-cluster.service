@@ -1,5 +1,5 @@
 [Unit]
-Description=Project Rem Star Cluster Orchestrator
+Description=Rem Star Cluster Orchestrator
 Documentation=https://github.com/StarGazer-SI/star-cluster
 After=docker.service network-online.target
 Requires=docker.service

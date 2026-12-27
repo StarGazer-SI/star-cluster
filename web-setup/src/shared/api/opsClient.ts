@@ -83,7 +83,7 @@ const DEMO_BOOTSTRAP: OpsBootstrapResponse = {
         index_bound: false,
         bridged_to_tier1: false,
         restart_required: true,
-        description: 'Display name for the Project Rem server instance.',
+        description: 'Display name for the Rem server instance.',
       },
       {
         env_var: 'LOG_LEVEL',

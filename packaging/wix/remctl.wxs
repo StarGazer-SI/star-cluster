@@ -1,26 +1,30 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package
-    Name="Project Rem (Star Cluster)"
+    Name="Rem (Star Cluster)"
     Manufacturer="StarGazer-SI"
     Version="$(var.ProductVersion)"
     UpgradeCode="9F2E6B80-4D3E-4F12-A84B-5C1D2E9077A1"
     Scope="perUser">
 
-    <MajorUpgrade DowngradeErrorMessage="A newer version of Project Rem is already installed." />
+    <MajorUpgrade
+      AllowSameVersionUpgrades="yes"
+      DowngradeErrorMessage="A newer version of Rem is already installed." />
     <MediaTemplate EmbedCab="yes" />
+    <Icon Id="RemIcon.ico" SourceFile="packaging\wix\rem.ico" />
+    <Property Id="ARPPRODUCTICON" Value="RemIcon.ico" />
 
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="ProgramsFolder" Name="Programs">
-        <Directory Id="INSTALLFOLDER" Name="ProjectRem" />
+        <Directory Id="INSTALLFOLDER" Name="Rem" />
       </Directory>
     </StandardDirectory>
 
     <StandardDirectory Id="ProgramMenuFolder">
-      <Directory Id="ApplicationProgramsFolder" Name="Project Rem" />
+      <Directory Id="ApplicationProgramsFolder" Name="Rem" />
     </StandardDirectory>
 
-    <Feature Id="MainFeature" Title="Project Rem CLI &amp; Setup Control" Level="1">
+    <Feature Id="MainFeature" Title="Rem CLI &amp; Setup Control" Level="1">
       <ComponentGroupRef Id="ProductComponents" />
       <ComponentRef Id="ApplicationShortcut" />
     </Feature>
@@ -35,13 +39,14 @@
     <Component Id="ApplicationShortcut" Directory="ApplicationProgramsFolder" Guid="B74A2E81-5E1F-49D2-9C7A-1A9E3C608D22">
       <Shortcut
         Id="SetupWizardShortcut"
-        Name="Project Rem Setup &amp; Control"
-        Description="Open Project Rem local Setup &amp; Configuration UI"
+        Name="Rem Setup &amp; Control"
+        Description="Open Rem local Setup &amp; Configuration UI"
         Target="[INSTALLFOLDER]remctl.exe"
         Arguments="ui"
+        Icon="RemIcon.ico"
         WorkingDirectory="INSTALLFOLDER" />
       <RemoveFolder Id="CleanUpShortCut" Directory="ApplicationProgramsFolder" On="uninstall" />
-      <RegistryValue Root="HKCU" Key="Software\StarGazer-SI\ProjectRem" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+      <RegistryValue Root="HKCU" Key="Software\StarGazer-SI\Rem" Name="installed" Type="integer" Value="1" KeyPath="yes" />
     </Component>
 
     <CustomAction

@@ -1,4 +1,4 @@
-# Project Rem — Star Cluster Orchestrator (`devops/`)
+# Rem — Star Cluster Orchestrator (`devops/`)
 
 `StarGazer-SI/star-cluster` connects `rem-web` (private client repo) and `rem` (public server repo), manages Tier 0 boot configuration & secrets, and runs reboot-safe, zero-downtime Blue-Green redeploys via `remctl` + Caddy.
 
@@ -6,9 +6,10 @@
 
 ## 1. Non-Negotiable Guardrails
 
+- **Product Name:** Strictly use **Rem** everywhere (UI, CLI, installers, docs, registry keys). Never write "Project Rem", "Project-Rem", or `ProjectRem`.
 - **Web UI Design System (`rem-design-system`):** All web surfaces under `web-setup/` (Setup Wizard and public Download Page) MUST strictly follow `.agent/skills/rem-design-system/SKILL.md` (light-only coastal palette `#F4F8FA` / `#0B6BCB`). Never copy third-party visual UI aesthetics (e.g., Microsoft UI); external software references apply only to installer/download *workflows*.
 - **No Silent Model Downloads:** Never auto-download missing local Ollama models in CLI, Setup Web UI, or automation. Always detect hardware, display model names & approximate GB sizes, and require explicit user confirmation (or `--confirm-model-pull` in non-interactive mode).
-- **Tier 0 / Tier -1 Boundary (ADR D17–D20):** Govern only Tier 0 infrastructure/secrets/endpoints declared in `releases/tier0-manifest.json`. Reject all Tier -1 tuning variables (directing operators to Project Rem Admin Settings) and hard-lock vector-schema `index_bound` keys after initial deploy unless `--force-reindex-ack` is explicitly passed.
+- **Tier 0 / Tier -1 Boundary (ADR D17–D20):** Govern only Tier 0 infrastructure/secrets/endpoints declared in `releases/tier0-manifest.json`. Reject all Tier -1 tuning variables (directing operators to Rem Admin Settings) and hard-lock vector-schema `index_bound` keys after initial deploy unless `--force-reindex-ack` is explicitly passed.
 - **Reboot-Safe Blue-Green Swaps (O11, O15):** Default Compose deployments to `DUCKDB_BACKEND=s3_parquet` (avoiding local file locks). On every Blue-Green swap, atomically persist `caddy/active_upstream.conf` and `state.json` to disk and stop/remove the drained inactive slot so host reboots always come up cleanly.
 - **Repo Visibility Policy:** `StarGazer-SI/rem-web` stays a **Private** source repository; only its published GHCR package (`ghcr.io/stargazer-si/rem-web`) is made Public under `https://github.com/orgs/StarGazer-SI/packages`.
 
