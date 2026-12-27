@@ -139,6 +139,8 @@ func (r *Runner) RunMigrate(ctx context.Context, profiles []string) error {
 
 // RunSystemSeed executes the one-shot SuperAdmin seeder passing credentials strictly as
 // ephemeral process env vars so SEED_SUPERADMIN_PASSWORD never sits in long-lived API containers.
+// Pre-imports all ORM models so SQLAlchemy resolves User->Document relationships cleanly even on
+// rem images where system_seeder.py did not import every module model.
 func (r *Runner) RunSystemSeed(ctx context.Context, profiles []string, sa config.SuperAdminConfig) error {
 	all := append(append([]string{}, profiles...), "jobs")
 	extra := []string{
@@ -146,11 +148,31 @@ func (r *Runner) RunSystemSeed(ctx context.Context, profiles []string, sa config
 		"SEED_SUPERADMIN_EMAIL=" + strings.TrimSpace(sa.Email),
 		"SEED_SUPERADMIN_PASSWORD=" + sa.Password,
 	}
+	pySeed := `
+import asyncio, os, sys
+sys.path.insert(0, "/app/alembic")
+sys.path.insert(0, "/app/src")
+import modules.rag.ingestion_pipeline.model
+import modules.system.authentication.auth_model
+import modules.system.rbac.rbac_model
+import modules.system.profile.user_profile_model
+import modules.system.session.session_model
+import modules.system.audit_trail.audit_trail_model
+import modules.system.config.model
+import modules.personal_chat.chat.model
+import modules.coworkspace.model
+import modules.personal_chat.agent.model
+import modules.mcp_server.model
+import modules.model_memory.personal_chat.model
+from seeds.system_seeder import SystemSeeder
+asyncio.run(SystemSeeder().run())
+`
 	return r.RunCompose(ctx, all, extra, "run", "--rm",
 		"-e", "SEED_SUPERADMIN_USERNAME",
 		"-e", "SEED_SUPERADMIN_EMAIL",
 		"-e", "SEED_SUPERADMIN_PASSWORD",
-		"seed",
+		"--entrypoint", "python",
+		"seed", "-c", pySeed,
 	)
 }
 
@@ -159,13 +181,23 @@ func (r *Runner) RunSystemSeed(ctx context.Context, profiles []string, sa config
 func (r *Runner) RunExtraAccountsSeed(ctx context.Context, profiles []string, accountsJSON string) error {
 	all := append(append([]string{}, profiles...), "jobs")
 	pyScript := `
-import asyncio, json, os
+import asyncio, json, os, sys
+sys.path.insert(0, "/app/src")
 from pwdlib import PasswordHash
 from sqlalchemy import select
 from database.database import AsyncSessionLocal
+import modules.rag.ingestion_pipeline.model
 from modules.system.authentication.auth_model import User, UserStatus
 from modules.system.rbac.rbac_model import Role, UserRole
 from modules.system.profile.user_profile_model import UserProfile
+import modules.system.session.session_model
+import modules.system.audit_trail.audit_trail_model
+import modules.system.config.model
+import modules.personal_chat.chat.model
+import modules.coworkspace.model
+import modules.personal_chat.agent.model
+import modules.mcp_server.model
+import modules.model_memory.personal_chat.model
 
 async def run():
     accounts = json.loads(os.environ.get("REM_EXTRA_ACCOUNTS_JSON", "[]"))

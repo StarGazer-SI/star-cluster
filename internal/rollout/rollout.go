@@ -187,11 +187,12 @@ func Execute(ctx context.Context, opts Options) error {
 	}
 
 	// Gate on GET /ready via docker exec inside candidate container
-	readyCtx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	readyCtx, cancel := context.WithTimeout(ctx, 180*time.Second)
 	defer cancel()
 	logf("[ready] Waiting for candidate api-%s GET /ready == 200...", targetSlot)
 	if err := waitContainerReady(readyCtx, runner, targetProfiles, "api-"+targetSlot); err != nil {
-		logf("[rollback] Candidate api-%s failed readiness check; removing failed slot...", targetSlot)
+		logf("[rollback] Candidate api-%s failed readiness check; collecting last logs before cleanup...", targetSlot)
+		_ = runner.RunCompose(ctx, targetProfiles, nil, "logs", "--tail", "40", "api-"+targetSlot)
 		_ = runner.RunCompose(ctx, targetProfiles, nil, "stop", "api-"+targetSlot)
 		_ = runner.RunCompose(ctx, targetProfiles, nil, "rm", "-f", "api-"+targetSlot)
 		return fmt.Errorf("candidate api-%s failed /ready gate (live traffic preserved on %q): %w", targetSlot, currentSlot, err)
