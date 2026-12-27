@@ -376,6 +376,8 @@ func RenderEnvMap(intent ClusterIntent, secrets GeneratedSecrets, lock Lockfile,
 		"SECRET_HEADER_NAME":            secrets.SecretHeaderName,
 		"SECRET_HEADER_VALUE":           secrets.SecretHeaderVal,
 		"JWT_ALGORITHM":                 "HS256",
+		"ACCESS_JWT_EXPIRY_SEC":         "900",
+		"REFRESH_JWT_EXPIRY_SEC":        "604800",
 		"COOKIE_SAMESITE":               "lax",
 		"COOKIE_SECURE":                 boolStr(!isLocal),
 
