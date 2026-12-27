@@ -127,6 +127,12 @@ func (s *Server) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 	}
 	st := config.LoadState(s.RemHome)
 	snaps, _ := config.ListSnapshots(s.RemHome)
+	if snaps == nil {
+		snaps = []config.SnapshotMeta{}
+	}
+	if intent.Tier0Overrides == nil {
+		intent.Tier0Overrides = map[string]string{}
+	}
 	slot := st.ActiveSlot
 	if slot == "" {
 		slot = "none"

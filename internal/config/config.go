@@ -31,7 +31,7 @@ const (
 type SuperAdminConfig struct {
 	Username string `json:"username"`
 	Email    string `json:"email"`
-	Password string `json:"password,omitempty"`
+	Password string `json:"password"`
 }
 
 type ServicesConfig struct {

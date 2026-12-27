@@ -99,7 +99,7 @@ export function DownloadPage({ onOpenSetup }: DownloadPageProps) {
         cliCommand: `irm ${siteOrigin}/install.ps1 | iex`,
         altPackageLabel: 'Direct Portable Archive (.zip)',
         altPackageCommand: `curl -LO ${findAssetUrl(release, [/remctl_windows_amd64\.zip$/i], 'remctl_windows_amd64.zip')}`,
-        sha256Hint: 'Verified against GitHub Release checksums.txt',
+        sha256Hint: 'Unsigned OSS preview: if Windows SmartScreen appears, click "More info" → "Run anyway" (or use the PowerShell installer below).',
       },
       macos: {
         os: 'macos' as TargetOS,

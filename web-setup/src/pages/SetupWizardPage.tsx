@@ -86,8 +86,21 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
     setLoadError(null)
     try {
       const res = await fetchBootstrap()
-      setBootstrap(res.data)
-      setIntent(res.data.intent)
+      const normalizedIntent: ClusterIntent = {
+        ...res.data.intent,
+        superadmin: {
+          username: res.data.intent?.superadmin?.username ?? 'admin',
+          email: res.data.intent?.superadmin?.email ?? '',
+          password: res.data.intent?.superadmin?.password ?? '',
+        },
+        tier0_overrides: res.data.intent?.tier0_overrides ?? {},
+      }
+      setBootstrap({
+        ...res.data,
+        intent: normalizedIntent,
+        snapshots: Array.isArray(res.data.snapshots) ? res.data.snapshots : [],
+      })
+      setIntent(normalizedIntent)
       setPreviewMode(res.previewMode)
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Unable to connect to local orchestrator.')
@@ -148,9 +161,10 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
   }
 
   const isLocalhost = intent.domain.trim() === '' || intent.domain.trim().toLowerCase() === 'localhost'
+  const superadminPassword = intent.superadmin?.password ?? ''
   const superadminPasswordValid =
     bootstrap.initialized ||
-    (intent.superadmin.password.length >= 12 && intent.superadmin.password === confirmPassword)
+    (superadminPassword.length >= 12 && superadminPassword === confirmPassword)
 
   const updateServiceMode = (
     svc: 'postgres' | 'redis' | 'qdrant' | 's3' | 'llm' | 'embeddings',
