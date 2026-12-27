@@ -1,5 +1,6 @@
 export type BackendMode = 'managed' | 'external'
 export type DuckDBBackend = 's3_parquet' | 'local' | 'motherduck'
+export type RerankerBackend = 'litellm_rerank' | 'tei_http' | 'local_cross_encoder' | 'none'
 export type ProbeStatus = 'ready' | 'pending' | 'error' | 'idle'
 
 export interface Tier0FieldManifest {
@@ -70,6 +71,7 @@ export interface ClusterIntent {
       api_key: string
       main_model: string
       router_model: string
+      reasoning_effort: '' | 'none' | 'minimal' | 'low' | 'medium' | 'high'
       image_delivery: 'auto' | 'base64' | 'presigned_url'
     }
     embeddings: {
@@ -78,9 +80,11 @@ export interface ClusterIntent {
       api_key: string
       model: string
       dimensions: string
+      send_dimensions: boolean
     }
     reranker: {
       enabled: boolean
+      backend: RerankerBackend
       provider: string
       provider_url: string
       api_key: string

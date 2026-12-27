@@ -70,22 +70,25 @@ type ServicesConfig struct {
 		MotherDuckToken string        `json:"motherduck_token"`
 	} `json:"duckdb"`
 	LLM struct {
-		Mode          BackendMode `json:"mode"`
-		ProviderURL   string      `json:"provider_url"`
-		APIKey        string      `json:"api_key"`
-		MainModel     string      `json:"main_model"`
-		RouterModel   string      `json:"router_model"`
-		ImageDelivery string      `json:"image_delivery"`
+		Mode            BackendMode `json:"mode"`
+		ProviderURL     string      `json:"provider_url"`
+		APIKey          string      `json:"api_key"`
+		MainModel       string      `json:"main_model"`
+		RouterModel     string      `json:"router_model"`
+		ReasoningEffort string      `json:"reasoning_effort"`
+		ImageDelivery   string      `json:"image_delivery"`
 	} `json:"llm"`
 	Embeddings struct {
-		Mode        BackendMode `json:"mode"`
-		ProviderURL string      `json:"provider_url"`
-		APIKey      string      `json:"api_key"`
-		Model       string      `json:"model"`
-		Dimensions  string      `json:"dimensions"`
+		Mode           BackendMode `json:"mode"`
+		ProviderURL    string      `json:"provider_url"`
+		APIKey         string      `json:"api_key"`
+		Model          string      `json:"model"`
+		Dimensions     string      `json:"dimensions"`
+		SendDimensions bool        `json:"send_dimensions"`
 	} `json:"embeddings"`
 	Reranker struct {
 		Enabled     bool   `json:"enabled"`
+		Backend     string `json:"backend"` // litellm_rerank | tei_http | local_cross_encoder | none
 		Provider    string `json:"provider"`
 		ProviderURL string `json:"provider_url"`
 		APIKey      string `json:"api_key"`
@@ -184,6 +187,7 @@ func DefaultIntent() ClusterIntent {
 	intent.Services.Embeddings.Model = "nomic-embed-text"
 	intent.Services.Embeddings.Dimensions = "768"
 	intent.Services.Reranker.Enabled = false
+	intent.Services.Reranker.Backend = "litellm_rerank"
 	intent.Services.Reranker.Provider = "cohere"
 	intent.Services.Reranker.ProviderURL = "https://api.cohere.com/v1/rerank"
 	intent.Services.Reranker.Model = "rerank-v3.5"
@@ -498,6 +502,9 @@ func RenderEnvMap(intent ClusterIntent, secrets GeneratedSecrets, lock Lockfile,
 	}
 	env["MAIN_LLM_MODEL_NAME"] = nonEmpty(intent.Services.LLM.MainModel, "qwen2.5vl:7b")
 	env["ROUTER_LLM_MODEL_NAME"] = strings.TrimSpace(intent.Services.LLM.RouterModel)
+	if re := strings.TrimSpace(intent.Services.LLM.ReasoningEffort); re != "" {
+		env["LLM_REASONING_EFFORT"] = re
+	}
 	env["LLM_IMAGE_DELIVERY"] = nonEmpty(intent.Services.LLM.ImageDelivery, "auto")
 	env["LLM_VALIDATE_VISION_ON_STARTUP"] = "false"
 
@@ -519,14 +526,14 @@ func RenderEnvMap(intent ClusterIntent, secrets GeneratedSecrets, lock Lockfile,
 	}
 	env["EMBEDDING_MODEL_NAME"] = nonEmpty(intent.Services.Embeddings.Model, "nomic-embed-text")
 	env["EMBEDDING_DIMENSIONS"] = strings.TrimSpace(intent.Services.Embeddings.Dimensions)
-	env["EMBEDDING_SEND_DIMENSIONS"] = "false"
+	env["EMBEDDING_SEND_DIMENSIONS"] = boolStr(intent.Services.Embeddings.SendDimensions)
 	env["SPARSE_ENABLED"] = "true"
 	env["SPARSE_MODEL_NAME"] = "Qdrant/bm25"
 
 	// Reranker
 	env["RERANKER_ENABLED"] = boolStr(intent.Services.Reranker.Enabled)
 	if intent.Services.Reranker.Enabled {
-		env["RERANKER_BACKEND"] = "litellm_rerank"
+		env["RERANKER_BACKEND"] = nonEmpty(intent.Services.Reranker.Backend, "litellm_rerank")
 		env["RERANKER_PROVIDER"] = nonEmpty(intent.Services.Reranker.Provider, "cohere")
 		env["RERANKER_MODEL_PROVIDER_URL"] = strings.TrimSpace(intent.Services.Reranker.ProviderURL)
 		env["RERANKER_MODEL_API_KEY"] = strings.TrimSpace(intent.Services.Reranker.APIKey)

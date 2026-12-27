@@ -72,6 +72,31 @@ func RunAll(ctx context.Context, intent config.ClusterIntent) []Result {
 		results = append(results, Result{ID: "embeddings", Label: "Embeddings (Ollama)", Status: "ready", Detail: fmt.Sprintf("Local Ollama embedding model %s", intent.Services.Embeddings.Model)})
 	}
 
+	if intent.Services.Reranker.Enabled {
+		backend := strings.TrimSpace(intent.Services.Reranker.Backend)
+		if backend == "" {
+			backend = "litellm_rerank"
+		}
+		if backend == "local_cross_encoder" {
+			results = append(results, Result{
+				ID:     "reranker",
+				Label:  "Reranker (Local Cross-Encoder)",
+				Status: "ready",
+				Detail: fmt.Sprintf("Configured model %s (loads on container start)", intent.Services.Reranker.Model),
+			})
+		} else if strings.TrimSpace(intent.Services.Reranker.ProviderURL) != "" {
+			results = append(results, checkTCPURL("reranker", "Reranker ("+backend+")", intent.Services.Reranker.ProviderURL, "443"))
+		} else {
+			results = append(results, Result{
+				ID:          "reranker",
+				Label:       "Reranker (" + backend + ")",
+				Status:      "error",
+				Detail:      "Reranker is enabled but RERANKER_MODEL_PROVIDER_URL is blank",
+				Remediation: "Enter the Reranker endpoint URL in the Models tab or disable Reranker.",
+			})
+		}
+	}
+
 	return results
 }
 
