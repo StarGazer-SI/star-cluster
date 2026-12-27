@@ -383,7 +383,6 @@ func RenderEnvMap(intent ClusterIntent, secrets GeneratedSecrets, lock Lockfile,
 		"REM_REDIS_IMAGE":    lock.Images["redis"],
 		"REM_QDRANT_IMAGE":   lock.Images["qdrant"],
 		"REM_MINIO_IMAGE":    lock.Images["minio"],
-		"REM_MINIO_MC_IMAGE": lock.Images["minio_mc"],
 		"REM_OLLAMA_IMAGE":   lock.Images["ollama"],
 	}
 

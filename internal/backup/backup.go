@@ -99,7 +99,6 @@ func ExportOfflineBundle(ctx context.Context, lock config.Lockfile, outDir strin
 		lock.Images["redis"],
 		lock.Images["qdrant"],
 		lock.Images["minio"],
-		lock.Images["minio_mc"],
 		lock.Images["ollama"],
 	}
 	for _, img := range images {

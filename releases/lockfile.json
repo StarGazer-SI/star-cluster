@@ -9,9 +9,8 @@
     "caddy": "caddy:2.9-alpine",
     "postgres": "postgres:16-alpine",
     "redis": "redis:7-alpine",
-    "qdrant": "qdrant/qdrant:v1.13.2",
-    "minio": "minio/minio:RELEASE.2025-02-18T16-25-55Z",
-    "minio_mc": "minio/mc:RELEASE.2025-02-15T10-36-16Z",
+    "qdrant": "qdrant/qdrant:latest",
+    "minio": "cgr.dev/chainguard/minio:latest",
     "ollama": "ollama/ollama:0.6.2"
   },
   "curated_local_models": {
