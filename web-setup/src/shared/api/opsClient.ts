@@ -38,6 +38,7 @@ const DEMO_BOOTSTRAP: OpsBootstrapResponse = {
         api_key: '',
         main_model: 'qwen2.5vl:7b',
         router_model: '',
+        reasoning_effort: '',
         image_delivery: 'auto',
       },
       embeddings: {
@@ -46,9 +47,11 @@ const DEMO_BOOTSTRAP: OpsBootstrapResponse = {
         api_key: '',
         model: 'nomic-embed-text',
         dimensions: '768',
+        send_dimensions: false,
       },
       reranker: {
         enabled: false,
+        backend: 'litellm_rerank',
         provider: 'cohere',
         provider_url: 'https://api.cohere.com/v1/rerank',
         api_key: '',

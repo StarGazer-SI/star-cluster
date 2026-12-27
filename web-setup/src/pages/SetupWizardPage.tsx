@@ -40,6 +40,7 @@ import type {
   LocalModelStatus,
   OpsBootstrapResponse,
   ProbeResult,
+  RerankerBackend,
 } from '@/shared/types/ops'
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
 import { StatusBadge } from '@/shared/ui/StatusBadge'
@@ -54,7 +55,7 @@ const NAV_ITEMS: Array<{ id: NavSection; label: string; icon: typeof Globe }> = 
   { id: 'host', label: 'Domain & Reboot', icon: Globe },
   { id: 'superadmin', label: 'Admin Account', icon: UserCheck },
   { id: 'infra', label: 'Infrastructure', icon: Database },
-  { id: 'models', label: 'Models & Vision', icon: Cpu },
+  { id: 'models', label: 'Models', icon: Cpu },
   { id: 'tier0', label: 'Advanced', icon: Sliders },
   { id: 'deploy', label: 'Verify & Deploy', icon: Play },
 ]
@@ -106,9 +107,14 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
   const [deploying, setDeploying] = useState(false)
   const [logs, setLogs] = useState<string[]>([])
 
-  // Password visibility toggles
+  // Password / secret visibility toggles
   const [showPrimaryPassword, setShowPrimaryPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const [showLLMKey, setShowLLMKey] = useState(false)
+  const [showEmbedKey, setShowEmbedKey] = useState(false)
+  const [showRerankerKey, setShowRerankerKey] = useState(false)
+  const [showS3Secret, setShowS3Secret] = useState(false)
+  const [showMotherDuckToken, setShowMotherDuckToken] = useState(false)
   const [visibleAccountPasswords, setVisibleAccountPasswords] = useState<Record<number, boolean>>({})
 
   // Interactive Rollout Activity controls
@@ -131,6 +137,25 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
       const res = await fetchBootstrap()
       const normalizedIntent: ClusterIntent = {
         ...res.data.intent,
+        services: {
+          ...res.data.intent.services,
+          llm: {
+            ...res.data.intent.services.llm,
+            reasoning_effort: res.data.intent?.services?.llm?.reasoning_effort ?? '',
+          },
+          embeddings: {
+            ...res.data.intent.services.embeddings,
+            send_dimensions: Boolean(res.data.intent?.services?.embeddings?.send_dimensions),
+          },
+          reranker: {
+            enabled: Boolean(res.data.intent?.services?.reranker?.enabled),
+            backend: (res.data.intent?.services?.reranker?.backend || 'litellm_rerank') as RerankerBackend,
+            provider: res.data.intent?.services?.reranker?.provider ?? 'cohere',
+            provider_url: res.data.intent?.services?.reranker?.provider_url ?? 'https://api.cohere.com/v1/rerank',
+            api_key: res.data.intent?.services?.reranker?.api_key ?? '',
+            model: res.data.intent?.services?.reranker?.model ?? 'rerank-v3.5',
+          },
+        },
         superadmin: {
           username: res.data.intent?.superadmin?.username ?? 'admin',
           email: res.data.intent?.superadmin?.email ?? '',
@@ -628,6 +653,17 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                   {!isLocalhost ? (
                     <>
                       <label className="block space-y-1.5">
+                        <span className="text-sm font-medium text-ink-primary">HTTPS Port</span>
+                        <input
+                          type="number"
+                          value={intent.https_port}
+                          onChange={(e) =>
+                            setIntent({ ...intent, https_port: Number(e.target.value) || 443 })
+                          }
+                          className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-sm tabular-nums text-ink-primary"
+                        />
+                      </label>
+                      <label className="block space-y-1.5">
                         <span className="text-sm font-medium text-ink-primary">
                           TLS Certificate Contact Email
                         </span>
@@ -639,7 +675,7 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                           className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 text-sm text-ink-primary"
                         />
                       </label>
-                      <label className="block space-y-1.5">
+                      <label className="block space-y-1.5 sm:col-span-2">
                         <span className="text-sm font-medium text-ink-primary">
                           Storage Subdomain (Split-Horizon S3)
                         </span>
@@ -657,7 +693,7 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                   ) : null}
                 </div>
 
-                <div className="border-t border-border-subtle pt-5">
+                <div className="space-y-4 border-t border-border-subtle pt-5">
                   <label className="flex cursor-pointer items-start gap-3">
                     <input
                       type="checkbox"
@@ -672,6 +708,23 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                       <p className="mt-0.5 text-sm text-ink-secondary">
                         Registers an OS startup service and persists the active Blue/Green slot to
                         disk so Rem returns online automatically whenever the server restarts.
+                      </p>
+                    </div>
+                  </label>
+                  <label className="flex cursor-pointer items-start gap-3">
+                    <input
+                      type="checkbox"
+                      checked={intent.offline_mode}
+                      onChange={(e) => setIntent({ ...intent, offline_mode: e.target.checked })}
+                      className="mt-1 h-4 w-4 accent-[var(--rem-accent)]"
+                    />
+                    <div>
+                      <p className="text-sm font-medium text-ink-primary">
+                        Offline / Air-Gapped Mode
+                      </p>
+                      <p className="mt-0.5 text-sm text-ink-secondary">
+                        Uses the preloaded offline server image (<code className="font-mono text-xs">-offline</code>)
+                        and disables outbound web search (<code className="font-mono text-xs">ENABLE_WEB_SEARCH=false</code>).
                       </p>
                     </div>
                   </label>
@@ -1128,7 +1181,22 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                               },
                             })
                           }
-                          placeholder="S3 Endpoint URL (leave blank for native AWS)"
+                          placeholder="S3 Endpoint URL (blank for native AWS S3)"
+                          className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
+                        />
+                        <input
+                          type="text"
+                          value={intent.services.s3.public_endpoint_url}
+                          onChange={(e) =>
+                            setIntent({
+                              ...intent,
+                              services: {
+                                ...intent.services,
+                                s3: { ...intent.services.s3, public_endpoint_url: e.target.value },
+                              },
+                            })
+                          }
+                          placeholder="Public Endpoint URL (optional split-horizon)"
                           className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
                         />
                         <input
@@ -1143,9 +1211,68 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                               },
                             })
                           }
-                          placeholder="Bucket name"
+                          placeholder="Bucket name (e.g. project-storage)"
                           className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
                         />
+                        <input
+                          type="text"
+                          value={intent.services.s3.region}
+                          onChange={(e) =>
+                            setIntent({
+                              ...intent,
+                              services: {
+                                ...intent.services,
+                                s3: { ...intent.services.s3, region: e.target.value },
+                              },
+                            })
+                          }
+                          placeholder="Region (e.g. us-east-1 or auto)"
+                          className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
+                        />
+                        <input
+                          type="text"
+                          value={intent.services.s3.access_key}
+                          onChange={(e) =>
+                            setIntent({
+                              ...intent,
+                              services: {
+                                ...intent.services,
+                                s3: { ...intent.services.s3, access_key: e.target.value },
+                              },
+                            })
+                          }
+                          placeholder="Access Key ID (blank for IAM/IRSA)"
+                          className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
+                        />
+                        <div className="relative flex items-center">
+                          <input
+                            type={showS3Secret ? 'text' : 'password'}
+                            value={intent.services.s3.secret_key}
+                            onChange={(e) =>
+                              setIntent({
+                                ...intent,
+                                services: {
+                                  ...intent.services,
+                                  s3: { ...intent.services.s3, secret_key: e.target.value },
+                                },
+                              })
+                            }
+                            placeholder="Secret Access Key (blank for IAM/IRSA)"
+                            className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas pl-3 pr-11 font-mono text-xs text-ink-primary"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowS3Secret((v) => !v)}
+                            aria-label={showS3Secret ? 'Hide S3 secret key' : 'Show S3 secret key'}
+                            className="absolute right-0 flex h-11 w-11 items-center justify-center rounded-r-lg text-ink-muted hover:text-ink-primary"
+                          >
+                            {showS3Secret ? (
+                              <EyeOff className="h-4 w-4" aria-hidden="true" />
+                            ) : (
+                              <Eye className="h-4 w-4" aria-hidden="true" />
+                            )}
+                          </button>
+                        </div>
                       </div>
                     ) : null}
                   </div>
@@ -1184,23 +1311,58 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                         <option value="motherduck">motherduck (Cloud)</option>
                       </select>
                     </div>
+                    {intent.services.duckdb.backend === 'motherduck' ? (
+                      <div className="relative mt-3 flex items-center">
+                        <input
+                          type={showMotherDuckToken ? 'text' : 'password'}
+                          value={intent.services.duckdb.motherduck_token}
+                          onChange={(e) =>
+                            setIntent({
+                              ...intent,
+                              services: {
+                                ...intent.services,
+                                duckdb: {
+                                  ...intent.services.duckdb,
+                                  motherduck_token: e.target.value,
+                                },
+                              },
+                            })
+                          }
+                          placeholder="MotherDuck Service Token"
+                          className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas pl-3 pr-11 font-mono text-xs text-ink-primary"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowMotherDuckToken((v) => !v)}
+                          aria-label={
+                            showMotherDuckToken ? 'Hide MotherDuck token' : 'Show MotherDuck token'
+                          }
+                          className="absolute right-0 flex h-11 w-11 items-center justify-center rounded-r-lg text-ink-muted hover:text-ink-primary"
+                        >
+                          {showMotherDuckToken ? (
+                            <EyeOff className="h-4 w-4" aria-hidden="true" />
+                          ) : (
+                            <Eye className="h-4 w-4" aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
+                    ) : null}
                   </div>
                 </div>
               </section>
             ) : null}
 
-            {/* SECTION 4: Models & Ask-Before-Download Guard */}
+            {/* SECTION 4: Consolidated Models (LLM, Router, Embeddings & Reranker) */}
             {section === 'models' ? (
               <section className="space-y-6 rounded-2xl border border-border-subtle bg-surface-elevated p-5 sm:p-6">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
                     <h2 className="text-base font-semibold text-ink-primary">
-                      Unified Multimodal LLM &amp; Embeddings
+                      Models (LLM, Embeddings &amp; Reranker)
                     </h2>
                     <p className="mt-1 text-sm text-ink-secondary">
-                      Rem uses one vision-capable model for chat, attachments, and PDF
-                      images. Local models are <strong>never</strong> downloaded without your
-                      explicit confirmation.
+                      Configure all model pipelines in one place. Local models are{' '}
+                      <strong>never</strong> downloaded without your explicit confirmation.
                     </p>
                   </div>
                   <ModeToggle
@@ -1287,25 +1449,39 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                       </label>
                       <label className="block space-y-1.5">
                         <span className="text-sm font-medium text-ink-primary">LLM API Key</span>
-                        <input
-                          type="password"
-                          value={intent.services.llm.api_key}
-                          onChange={(e) => {
-                            const val = e.target.value
-                            setIntent({
-                              ...intent,
-                              services: {
-                                ...intent.services,
-                                llm: { ...intent.services.llm, api_key: val },
-                                embeddings: separateEmbedProvider
-                                  ? intent.services.embeddings
-                                  : { ...intent.services.embeddings, api_key: val },
-                              },
-                            })
-                          }}
-                          placeholder="sk-..."
-                          className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
-                        />
+                        <div className="relative flex items-center">
+                          <input
+                            type={showLLMKey ? 'text' : 'password'}
+                            value={intent.services.llm.api_key}
+                            onChange={(e) => {
+                              const val = e.target.value
+                              setIntent({
+                                ...intent,
+                                services: {
+                                  ...intent.services,
+                                  llm: { ...intent.services.llm, api_key: val },
+                                  embeddings: separateEmbedProvider
+                                    ? intent.services.embeddings
+                                    : { ...intent.services.embeddings, api_key: val },
+                                },
+                              })
+                            }}
+                            placeholder="sk-..."
+                            className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas pl-3 pr-11 font-mono text-xs text-ink-primary"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowLLMKey((v) => !v)}
+                            aria-label={showLLMKey ? 'Hide LLM API key' : 'Show LLM API key'}
+                            className="absolute right-0 flex h-11 w-11 items-center justify-center rounded-r-lg text-ink-muted hover:text-ink-primary"
+                          >
+                            {showLLMKey ? (
+                              <EyeOff className="h-4 w-4" aria-hidden="true" />
+                            ) : (
+                              <Eye className="h-4 w-4" aria-hidden="true" />
+                            )}
+                          </button>
+                        </div>
                       </label>
                     </>
                   ) : null}
@@ -1331,6 +1507,53 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                   </label>
 
                   <label className="block space-y-1.5">
+                    <span className="text-sm font-medium text-ink-primary">
+                      Optional Router Model
+                    </span>
+                    <input
+                      type="text"
+                      value={intent.services.llm.router_model}
+                      onChange={(e) =>
+                        setIntent({
+                          ...intent,
+                          services: {
+                            ...intent.services,
+                            llm: { ...intent.services.llm, router_model: e.target.value },
+                          },
+                        })
+                      }
+                      placeholder="Blank defaults to Primary Model"
+                      className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
+                    />
+                  </label>
+
+                  <label className="block space-y-1.5">
+                    <span className="text-sm font-medium text-ink-primary">
+                      Image Delivery Mode
+                    </span>
+                    <select
+                      value={intent.services.llm.image_delivery}
+                      onChange={(e) =>
+                        setIntent({
+                          ...intent,
+                          services: {
+                            ...intent.services,
+                            llm: {
+                              ...intent.services.llm,
+                              image_delivery: e.target.value as 'auto' | 'base64' | 'presigned_url',
+                            },
+                          },
+                        })
+                      }
+                      className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 text-sm text-ink-primary"
+                    >
+                      <option value="auto">auto (Recommended)</option>
+                      <option value="base64">base64 (Inline images)</option>
+                      <option value="presigned_url">presigned_url (Public S3 links)</option>
+                    </select>
+                  </label>
+
+                  <label className="block space-y-1.5">
                     <span className="flex items-center gap-1.5 text-sm font-medium text-ink-primary">
                       <span>Embedding Model</span>
                       {bootstrap.initialized && !indexBoundUnlocked ? (
@@ -1353,7 +1576,95 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                       className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary disabled:opacity-60"
                     />
                   </label>
+
+                  <label className="block space-y-1.5">
+                    <span className="text-sm font-medium text-ink-primary">
+                      Reasoning Effort (Optional)
+                    </span>
+                    <select
+                      value={intent.services.llm.reasoning_effort}
+                      onChange={(e) =>
+                        setIntent({
+                          ...intent,
+                          services: {
+                            ...intent.services,
+                            llm: {
+                              ...intent.services.llm,
+                              reasoning_effort: e.target.value as
+                                | ''
+                                | 'none'
+                                | 'minimal'
+                                | 'low'
+                                | 'medium'
+                                | 'high',
+                            },
+                          },
+                        })
+                      }
+                      className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 text-sm text-ink-primary"
+                    >
+                      <option value="">Omit (Provider default)</option>
+                      <option value="none">none</option>
+                      <option value="minimal">minimal</option>
+                      <option value="low">low</option>
+                      <option value="medium">medium</option>
+                      <option value="high">high</option>
+                    </select>
+                  </label>
+
+                  <label className="block space-y-1.5">
+                    <span className="flex items-center gap-1.5 text-sm font-medium text-ink-primary">
+                      <span>Embedding Dimensions (Optional)</span>
+                      {bootstrap.initialized && !indexBoundUnlocked ? (
+                        <Lock className="h-3.5 w-3.5 text-status-pending" aria-hidden="true" />
+                      ) : null}
+                    </span>
+                    <input
+                      type="text"
+                      disabled={bootstrap.initialized && !indexBoundUnlocked}
+                      value={intent.services.embeddings.dimensions}
+                      onChange={(e) =>
+                        setIntent({
+                          ...intent,
+                          services: {
+                            ...intent.services,
+                            embeddings: {
+                              ...intent.services.embeddings,
+                              dimensions: e.target.value,
+                            },
+                          },
+                        })
+                      }
+                      placeholder="Auto-detected (e.g. 768, 1536, 3072)"
+                      className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary disabled:opacity-60"
+                    />
+                  </label>
                 </div>
+
+                <label className="flex cursor-pointer items-center gap-2.5 text-xs text-ink-secondary">
+                  <input
+                    type="checkbox"
+                    disabled={bootstrap.initialized && !indexBoundUnlocked}
+                    checked={intent.services.embeddings.send_dimensions}
+                    onChange={(e) =>
+                      setIntent({
+                        ...intent,
+                        services: {
+                          ...intent.services,
+                          embeddings: {
+                            ...intent.services.embeddings,
+                            send_dimensions: e.target.checked,
+                          },
+                        },
+                      })
+                    }
+                    className="h-4 w-4 accent-[var(--rem-accent)] disabled:opacity-60"
+                  />
+                  <span>
+                    Send <code className="font-mono">dimensions</code> parameter in embedding
+                    requests (enable only for Matryoshka-capable providers)
+                  </span>
+                </label>
 
                 {intent.services.llm.mode === 'external' ? (
                   <div className="space-y-3 border-t border-border-subtle pt-4">
@@ -1411,29 +1722,238 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                           <span className="text-sm font-medium text-ink-primary">
                             Embedding API Key
                           </span>
-                          <input
-                            type="password"
-                            value={intent.services.embeddings.api_key}
-                            onChange={(e) =>
-                              setIntent({
-                                ...intent,
-                                services: {
-                                  ...intent.services,
-                                  embeddings: {
-                                    ...intent.services.embeddings,
-                                    api_key: e.target.value,
+                          <div className="relative flex items-center">
+                            <input
+                              type={showEmbedKey ? 'text' : 'password'}
+                              value={intent.services.embeddings.api_key}
+                              onChange={(e) =>
+                                setIntent({
+                                  ...intent,
+                                  services: {
+                                    ...intent.services,
+                                    embeddings: {
+                                      ...intent.services.embeddings,
+                                      api_key: e.target.value,
+                                    },
                                   },
-                                },
-                              })
-                            }
-                            placeholder="sk-..."
-                            className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
-                          />
+                                })
+                              }
+                              placeholder="sk-..."
+                              className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas pl-3 pr-11 font-mono text-xs text-ink-primary"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowEmbedKey((v) => !v)}
+                              aria-label={
+                                showEmbedKey ? 'Hide embedding API key' : 'Show embedding API key'
+                              }
+                              className="absolute right-0 flex h-11 w-11 items-center justify-center rounded-r-lg text-ink-muted hover:text-ink-primary"
+                            >
+                              {showEmbedKey ? (
+                                <EyeOff className="h-4 w-4" aria-hidden="true" />
+                              ) : (
+                                <Eye className="h-4 w-4" aria-hidden="true" />
+                              )}
+                            </button>
+                          </div>
                         </label>
                       </div>
                     ) : null}
                   </div>
                 ) : null}
+
+                {/* Reranker Configuration (Optional — Off by default, never auto-downloads) */}
+                <div className="space-y-4 border-t border-border-subtle pt-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-semibold text-ink-primary">
+                        Reranker Model (Optional)
+                      </h3>
+                      <p className="mt-0.5 text-xs text-ink-secondary">
+                        Off by default (Rem falls back cleanly to hybrid dense + BM25 RRF). Enable
+                        to re-score retrieved chunks via Cohere, Jina, TEI, or a local cross-encoder.
+                      </p>
+                    </div>
+                    <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-ink-primary">
+                      <input
+                        type="checkbox"
+                        checked={intent.services.reranker.enabled}
+                        onChange={(e) =>
+                          setIntent({
+                            ...intent,
+                            services: {
+                              ...intent.services,
+                              reranker: {
+                                ...intent.services.reranker,
+                                enabled: e.target.checked,
+                              },
+                            },
+                          })
+                        }
+                        className="h-4 w-4 accent-[var(--rem-accent)]"
+                      />
+                      <span>Enable Reranker</span>
+                    </label>
+                  </div>
+
+                  {intent.services.reranker.enabled ? (
+                    <div className="space-y-4">
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <label className="block space-y-1.5">
+                          <span className="text-sm font-medium text-ink-primary">
+                            Reranker Backend
+                          </span>
+                          <select
+                            value={intent.services.reranker.backend}
+                            onChange={(e) =>
+                              setIntent({
+                                ...intent,
+                                services: {
+                                  ...intent.services,
+                                  reranker: {
+                                    ...intent.services.reranker,
+                                    backend: e.target.value as RerankerBackend,
+                                  },
+                                },
+                              })
+                            }
+                            className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 text-sm text-ink-primary"
+                          >
+                            <option value="litellm_rerank">
+                              litellm_rerank (Cohere / Jina / Cloud API)
+                            </option>
+                            <option value="tei_http">
+                              tei_http (Self-hosted HuggingFace TEI)
+                            </option>
+                            <option value="local_cross_encoder">
+                              local_cross_encoder (Local CPU/GPU model)
+                            </option>
+                          </select>
+                        </label>
+
+                        <label className="block space-y-1.5">
+                          <span className="text-sm font-medium text-ink-primary">
+                            Reranker Model Name
+                          </span>
+                          <input
+                            type="text"
+                            value={intent.services.reranker.model}
+                            onChange={(e) =>
+                              setIntent({
+                                ...intent,
+                                services: {
+                                  ...intent.services,
+                                  reranker: {
+                                    ...intent.services.reranker,
+                                    model: e.target.value,
+                                  },
+                                },
+                              })
+                            }
+                            placeholder="rerank-v3.5 or jina-reranker-v2-base-multilingual"
+                            className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
+                          />
+                        </label>
+
+                        {intent.services.reranker.backend === 'litellm_rerank' ? (
+                          <label className="block space-y-1.5">
+                            <span className="text-sm font-medium text-ink-primary">
+                              Reranker Provider
+                            </span>
+                            <input
+                              type="text"
+                              value={intent.services.reranker.provider}
+                              onChange={(e) =>
+                                setIntent({
+                                  ...intent,
+                                  services: {
+                                    ...intent.services,
+                                    reranker: {
+                                      ...intent.services.reranker,
+                                      provider: e.target.value,
+                                    },
+                                  },
+                                })
+                              }
+                              placeholder="cohere, jina_ai, voyage"
+                              className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
+                            />
+                          </label>
+                        ) : null}
+
+                        {intent.services.reranker.backend !== 'local_cross_encoder' ? (
+                          <>
+                            <label className="block space-y-1.5">
+                              <span className="text-sm font-medium text-ink-primary">
+                                Reranker Endpoint URL
+                              </span>
+                              <input
+                                type="text"
+                                value={intent.services.reranker.provider_url}
+                                onChange={(e) =>
+                                  setIntent({
+                                    ...intent,
+                                    services: {
+                                      ...intent.services,
+                                      reranker: {
+                                        ...intent.services.reranker,
+                                        provider_url: e.target.value,
+                                      },
+                                    },
+                                  })
+                                }
+                                placeholder="https://api.cohere.com/v1/rerank"
+                                className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
+                              />
+                            </label>
+                            <label className="block space-y-1.5">
+                              <span className="text-sm font-medium text-ink-primary">
+                                Reranker API Key
+                              </span>
+                              <div className="relative flex items-center">
+                                <input
+                                  type={showRerankerKey ? 'text' : 'password'}
+                                  value={intent.services.reranker.api_key}
+                                  onChange={(e) =>
+                                    setIntent({
+                                      ...intent,
+                                      services: {
+                                        ...intent.services,
+                                        reranker: {
+                                          ...intent.services.reranker,
+                                          api_key: e.target.value,
+                                        },
+                                      },
+                                    })
+                                  }
+                                  placeholder="Optional for local TEI"
+                                  className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas pl-3 pr-11 font-mono text-xs text-ink-primary"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setShowRerankerKey((v) => !v)}
+                                  aria-label={showRerankerKey ? 'Hide reranker API key' : 'Show reranker API key'}
+                                  className="absolute right-0 flex h-11 w-11 items-center justify-center rounded-r-lg text-ink-muted hover:text-ink-primary"
+                                >
+                                  {showRerankerKey ? (
+                                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                                  ) : (
+                                    <Eye className="h-4 w-4" aria-hidden="true" />
+                                  )}
+                                </button>
+                              </div>
+                            </label>
+                          </>
+                        ) : (
+                          <div className="sm:col-span-2 rounded-xl border border-status-pending/30 bg-status-pending-soft px-4 py-3 text-xs text-ink-primary">
+                            <strong>Note:</strong> Selecting <code className="font-mono">local_cross_encoder</code>{' '}
+                            will download the HuggingFace cross-encoder weights inside the container on first boot.
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
 
                 {intent.services.llm.mode === 'managed' ? (
                   <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-4">
