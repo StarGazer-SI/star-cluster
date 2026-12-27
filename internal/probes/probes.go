@@ -96,14 +96,23 @@ func checkDocker(ctx context.Context) Result {
 			Label:       "Docker & Compose v2",
 			Status:      "error",
 			Detail:      "Docker Compose v2 not available",
-			Remediation: "Install Docker Desktop or Docker Engine + docker-compose-plugin and ensure the daemon is running.",
+			Remediation: "Install Docker Desktop or Docker Engine + docker-compose-plugin.",
+		}
+	}
+	if err := exec.CommandContext(ctx, "docker", "info", "--format", "{{.ServerVersion}}").Run(); err != nil {
+		return Result{
+			ID:          "docker",
+			Label:       "Docker & Compose v2",
+			Status:      "error",
+			Detail:      "Docker is installed, but the Docker Engine daemon is not running",
+			Remediation: "Start Docker Desktop (or `systemctl start docker` on Linux) and wait for the engine to finish starting.",
 		}
 	}
 	return Result{
 		ID:     "docker",
 		Label:  "Docker & Compose v2",
 		Status: "ready",
-		Detail: strings.TrimSpace(string(out)),
+		Detail: strings.TrimSpace(string(out)) + " (daemon running)",
 	}
 }
 
