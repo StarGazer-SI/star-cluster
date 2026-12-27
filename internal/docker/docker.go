@@ -39,6 +39,28 @@ func MaterializeComposeFiles(remHome string) error {
 	return nil
 }
 
+// ComputeInfraServices returns the explicit managed infrastructure service names
+// so Step 1 starts ONLY infra containers (never prematurely starting caddy/web).
+func ComputeInfraServices(intent config.ClusterIntent) []string {
+	var svcs []string
+	if intent.Services.Postgres.Mode == config.ModeManaged {
+		svcs = append(svcs, "postgres")
+	}
+	if intent.Services.Redis.Mode == config.ModeManaged {
+		svcs = append(svcs, "redis")
+	}
+	if intent.Services.Qdrant.Mode == config.ModeManaged {
+		svcs = append(svcs, "qdrant")
+	}
+	if intent.Services.S3.Mode == config.ModeManaged {
+		svcs = append(svcs, "minio")
+	}
+	if intent.Services.LLM.Mode == config.ModeManaged || intent.Services.Embeddings.Mode == config.ModeManaged {
+		svcs = append(svcs, "ollama")
+	}
+	return svcs
+}
+
 // ComputeInfraProfiles returns the exact per-service managed profiles enabled by ClusterIntent (O5).
 func ComputeInfraProfiles(intent config.ClusterIntent) []string {
 	var profiles []string
@@ -129,5 +151,57 @@ func (r *Runner) RunSystemSeed(ctx context.Context, profiles []string, sa config
 		"-e", "SEED_SUPERADMIN_EMAIL",
 		"-e", "SEED_SUPERADMIN_PASSWORD",
 		"seed",
+	)
+}
+
+// RunExtraAccountsSeed idempotently seeds additional initial user accounts with their
+// selected RBAC role (SUPER_ADMIN, ADMIN, STAFF_USER, PUBLIC_USER) via ephemeral JSON env.
+func (r *Runner) RunExtraAccountsSeed(ctx context.Context, profiles []string, accountsJSON string) error {
+	all := append(append([]string{}, profiles...), "jobs")
+	pyScript := `
+import asyncio, json, os
+from pwdlib import PasswordHash
+from sqlalchemy import select
+from database.database import AsyncSessionLocal
+from modules.system.authentication.auth_model import User, UserStatus
+from modules.system.rbac.rbac_model import Role, UserRole
+from modules.system.profile.user_profile_model import UserProfile
+
+async def run():
+    accounts = json.loads(os.environ.get("REM_EXTRA_ACCOUNTS_JSON", "[]"))
+    if not accounts:
+        return
+    pwd = PasswordHash.recommended()
+    async with AsyncSessionLocal() as session:
+        for acc in accounts:
+            uname = (acc.get("username") or "").strip()
+            email = (acc.get("email") or "").strip()
+            pw = acc.get("password") or ""
+            role_name = (acc.get("role") or "ADMIN").strip().upper()
+            if not uname or not email or not pw:
+                continue
+            existing = (await session.execute(select(User).where((User.username == uname) | (User.email == email)))).scalar_one_or_none()
+            if existing:
+                print(f"Account already exists, skipping: {uname}")
+                continue
+            role = (await session.execute(select(Role).where(Role.name == role_name))).scalar_one_or_none()
+            if not role:
+                print(f"Role {role_name} not found, skipping {uname}")
+                continue
+            user = User(username=uname, email=email, password_hash=pwd.hash(pw), status=UserStatus.ACTIVE, is_verified=True)
+            session.add(user)
+            await session.flush()
+            session.add(UserRole(user_id=user.id, role_id=role.id))
+            session.add(UserProfile(user_id=user.id, first_name=uname, last_name=""))
+            print(f"Created initial account: {uname} ({role_name})")
+        await session.commit()
+
+asyncio.run(run())
+`
+	extra := []string{"REM_EXTRA_ACCOUNTS_JSON=" + accountsJSON}
+	return r.RunCompose(ctx, all, extra, "run", "--rm",
+		"-e", "REM_EXTRA_ACCOUNTS_JSON",
+		"--entrypoint", "python",
+		"seed", "-c", pyScript,
 	)
 }

@@ -24,10 +24,19 @@ export interface ConfigManifest {
   tier_minus_1_excluded_env_vars: string[]
 }
 
+export type AccountRole = 'SUPER_ADMIN' | 'ADMIN' | 'STAFF_USER' | 'PUBLIC_USER'
+
 export interface SuperAdminDraft {
   username: string
   email: string
   password: string
+}
+
+export interface InitialAccountDraft {
+  username: string
+  email: string
+  password: string
+  role: AccountRole
 }
 
 export interface ClusterIntent {
@@ -79,6 +88,7 @@ export interface ClusterIntent {
     }
   }
   superadmin: SuperAdminDraft
+  additional_accounts: InitialAccountDraft[]
   tier0_overrides: Record<string, string>
 }
 

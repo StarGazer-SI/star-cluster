@@ -24,8 +24,8 @@ func TestRenderCaddyfileCustomDomainSplitHorizon(t *testing.T) {
 	if !strings.Contains(text, "s3.rem.company.com {") {
 		t.Fatalf("missing MinIO split-horizon subdomain block in:\n%s", text)
 	}
-	if !strings.Contains(text, "admin unix//var/run/caddy/caddy-admin.sock") {
-		t.Fatalf("missing unix-socket admin directive")
+	if !strings.Contains(text, "admin localhost:2019") {
+		t.Fatalf("missing localhost admin directive")
 	}
 }
 

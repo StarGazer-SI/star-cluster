@@ -2,6 +2,7 @@ package rollout
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -92,16 +93,29 @@ func Execute(ctx context.Context, opts Options) error {
 	}
 
 	infraProfiles := docker.ComputeInfraProfiles(opts.Intent)
+	infraServices := docker.ComputeInfraServices(opts.Intent)
 	runner := &docker.Runner{
 		RemHome:    opts.RemHome,
 		BuildLocal: opts.BuildLocal,
 		OnLog:      opts.OnLog,
 	}
 
-	// 1. Start managed infrastructure services first (if any)
-	if len(infraProfiles) > 0 {
-		logf("[infra] Starting managed infrastructure profiles: %v", infraProfiles)
-		if err := runner.RunCompose(ctx, infraProfiles, nil, "up", "-d", "--wait"); err != nil {
+	// Ensure Caddyfile + active_upstream.conf exist on disk before any container starts
+	initialSlot := state.ActiveSlot
+	if initialSlot == "" {
+		initialSlot = "blue"
+	}
+	if !state.Initialized {
+		if err := caddy.PersistSlot(opts.RemHome, opts.Intent, secrets, initialSlot); err != nil {
+			return fmt.Errorf("render initial Caddyfile: %w", err)
+		}
+	}
+
+	// 1. Start ONLY managed infrastructure services first (never prematurely starting caddy/web)
+	if len(infraServices) > 0 {
+		logf("[infra] Starting managed infrastructure services: %v", infraServices)
+		upArgs := append([]string{"up", "-d", "--wait"}, infraServices...)
+		if err := runner.RunCompose(ctx, infraProfiles, nil, upArgs...); err != nil {
 			return fmt.Errorf("start managed infra: %w", err)
 		}
 	}
@@ -120,14 +134,25 @@ func Execute(ctx context.Context, opts Options) error {
 		return fmt.Errorf("database migration failed (live traffic untouched): %w", err)
 	}
 
-	// 4. First-boot SuperAdmin seeding (ephemeral env injection, password scrubbed after success)
+	// 4. First-boot Admin & Team Account seeding (ephemeral env injection, passwords scrubbed after success)
 	if !state.Initialized && opts.Intent.SuperAdmin.Password != "" {
 		logf("[seed] Seeding initial SuperAdmin account (%s)...", opts.Intent.SuperAdmin.Username)
 		if err := runner.RunSystemSeed(ctx, infraProfiles, opts.Intent.SuperAdmin); err != nil {
 			return fmt.Errorf("superadmin seed failed: %w", err)
 		}
-		// Scrub plaintext bootstrap password from rem.yaml once seeded
+		if len(opts.Intent.AdditionalAccounts) > 0 {
+			logf("[seed] Seeding %d additional initial account(s)...", len(opts.Intent.AdditionalAccounts))
+			if rawAcc, err := json.Marshal(opts.Intent.AdditionalAccounts); err == nil {
+				if err := runner.RunExtraAccountsSeed(ctx, infraProfiles, string(rawAcc)); err != nil {
+					return fmt.Errorf("additional accounts seed failed: %w", err)
+				}
+			}
+		}
+		// Scrub plaintext bootstrap passwords from rem.yaml once seeded
 		opts.Intent.SuperAdmin.Password = ""
+		for i := range opts.Intent.AdditionalAccounts {
+			opts.Intent.AdditionalAccounts[i].Password = ""
+		}
 		_ = config.SaveIntent(opts.RemHome, opts.Intent)
 	}
 
@@ -172,13 +197,12 @@ func Execute(ctx context.Context, opts Options) error {
 		return fmt.Errorf("candidate api-%s failed /ready gate (live traffic preserved on %q): %w", targetSlot, currentSlot, err)
 	}
 
-	// Atomically persist new Caddy upstream to disk + reload Caddy Admin API
+	// Atomically persist new Caddy upstream to disk + reload Caddy inside container
 	if err := caddy.PersistSlot(opts.RemHome, opts.Intent, secrets, targetSlot); err != nil {
 		return fmt.Errorf("persist Caddy slot: %w", err)
 	}
-	if err := caddy.ReloadViaAdminSocket(ctx, opts.RemHome); err != nil {
-		logf("[caddy] Unix-socket reload fallback via docker compose exec caddy reload (%v)", err)
-		_ = runner.RunCompose(ctx, targetProfiles, nil, "exec", "-T", "caddy", "caddy", "reload", "--config", "/etc/caddy/Caddyfile")
+	if err := runner.RunCompose(ctx, targetProfiles, nil, "exec", "-T", "caddy", "caddy", "reload", "--config", "/etc/caddy/Caddyfile"); err != nil {
+		logf("[caddy] Reload notice: %v", err)
 	}
 
 	// Drain & remove previous active slot (in Blue-Green mode)

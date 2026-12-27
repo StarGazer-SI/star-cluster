@@ -1,21 +1,28 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   AlertTriangle,
+  Check,
+  Copy,
   Cpu,
   Database,
   Download,
+  Eye,
+  EyeOff,
   Globe,
   HardDrive,
   Lock,
   Menu,
   Play,
+  Plus,
   RefreshCw,
   RotateCcw,
   Save,
+  Search,
   Shield,
   Sliders,
   Sparkles,
+  Trash2,
   UserCheck,
   X,
 } from 'lucide-react'
@@ -27,6 +34,7 @@ import {
   streamAction,
 } from '@/shared/api/opsClient'
 import type {
+  AccountRole,
   BackendMode,
   ClusterIntent,
   LocalModelStatus,
@@ -44,12 +52,28 @@ interface SetupWizardPageProps {
 
 const NAV_ITEMS: Array<{ id: NavSection; label: string; icon: typeof Globe }> = [
   { id: 'host', label: 'Domain & Reboot', icon: Globe },
-  { id: 'superadmin', label: 'SuperAdmin', icon: UserCheck },
+  { id: 'superadmin', label: 'Admin Account', icon: UserCheck },
   { id: 'infra', label: 'Infrastructure', icon: Database },
   { id: 'models', label: 'Models & Vision', icon: Cpu },
   { id: 'tier0', label: 'Advanced', icon: Sliders },
   { id: 'deploy', label: 'Verify & Deploy', icon: Play },
 ]
+
+const ROLE_OPTIONS: Array<{ value: AccountRole; label: string }> = [
+  { value: 'SUPER_ADMIN', label: 'Super Admin (Full Root Access)' },
+  { value: 'ADMIN', label: 'Admin (Users & System Settings)' },
+  { value: 'STAFF_USER', label: 'Staff User (Internal Team Member)' },
+  { value: 'PUBLIC_USER', label: 'Public User (Limited Access)' },
+]
+
+const ROLLOUT_STAGES = [
+  { id: 'infra', label: 'Infra', tag: '[infra]' },
+  { id: 'migrate', label: 'Migrate', tag: '[migrate]' },
+  { id: 'seed', label: 'Seed', tag: '[seed]' },
+  { id: 'rollout', label: 'Boot', tag: '[rollout]' },
+  { id: 'ready', label: 'Ready', tag: '[ready]' },
+  { id: 'done', label: 'Live', tag: '[done]' },
+] as const
 
 export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
   const [bootstrap, setBootstrap] = useState<OpsBootstrapResponse | null>(null)
@@ -82,6 +106,24 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
   const [deploying, setDeploying] = useState(false)
   const [logs, setLogs] = useState<string[]>([])
 
+  // Password visibility toggles
+  const [showPrimaryPassword, setShowPrimaryPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const [visibleAccountPasswords, setVisibleAccountPasswords] = useState<Record<number, boolean>>({})
+
+  // Interactive Rollout Activity controls
+  const [logFilter, setLogFilter] = useState<'all' | 'steps' | 'errors'>('all')
+  const [logSearch, setLogSearch] = useState('')
+  const [autoScroll, setAutoScroll] = useState(true)
+  const [logsCopied, setLogsCopied] = useState(false)
+  const logEndRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (autoScroll && logEndRef.current) {
+      logEndRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' })
+    }
+  }, [logs, autoScroll])
+
   const loadData = async () => {
     setLoading(true)
     setLoadError(null)
@@ -94,6 +136,9 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
           email: res.data.intent?.superadmin?.email ?? '',
           password: res.data.intent?.superadmin?.password ?? '',
         },
+        additional_accounts: Array.isArray(res.data.intent?.additional_accounts)
+          ? res.data.intent.additional_accounts
+          : [],
         tier0_overrides: res.data.intent?.tier0_overrides ?? {},
       }
       setBootstrap({
@@ -634,82 +679,273 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
               </section>
             ) : null}
 
-            {/* SECTION 2: Prompted SuperAdmin */}
+            {/* SECTION 2: Admin Account & Additional Initial Accounts */}
             {section === 'superadmin' ? (
-              <section className="space-y-5 rounded-2xl border border-border-subtle bg-surface-elevated p-5 sm:p-6">
+              <section className="space-y-6 rounded-2xl border border-border-subtle bg-surface-elevated p-5 sm:p-6">
                 <div>
                   <h2 className="text-base font-semibold text-ink-primary">
-                    Initial SuperAdmin Account
+                    Initial Admin Accounts
                   </h2>
                   <p className="mt-1 text-sm text-ink-secondary">
-                    Choose the initial administrator account created during first boot. Internal
-                    signing keys and service passwords are generated automatically in restricted
-                    host storage.
+                    Configure the primary root administrator and any additional team accounts to
+                    create on first boot. Internal signing keys and service passwords are generated
+                    automatically in restricted host storage.
                   </p>
                 </div>
 
                 {bootstrap.initialized ? (
                   <div className="rounded-xl border border-status-ready/30 bg-status-ready-soft p-4 text-sm text-ink-primary">
-                    Initial SuperAdmin account has already been seeded. Manage users inside Project
-                    Rem Admin Settings.
+                    Initial accounts have already been seeded. Manage users and roles inside Rem
+                    Admin Settings.
                   </div>
                 ) : (
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <label className="block space-y-1.5">
-                      <span className="text-sm font-medium text-ink-primary">Username</span>
-                      <input
-                        type="text"
-                        value={intent.superadmin.username}
-                        onChange={(e) =>
-                          setIntent({
-                            ...intent,
-                            superadmin: { ...intent.superadmin, username: e.target.value },
-                          })
-                        }
-                        placeholder="admin"
-                        className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 text-sm text-ink-primary"
-                      />
-                    </label>
-                    <label className="block space-y-1.5">
-                      <span className="text-sm font-medium text-ink-primary">Email Address</span>
-                      <input
-                        type="email"
-                        value={intent.superadmin.email}
-                        onChange={(e) =>
-                          setIntent({
-                            ...intent,
-                            superadmin: { ...intent.superadmin, email: e.target.value },
-                          })
-                        }
-                        placeholder="admin@company.com"
-                        className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 text-sm text-ink-primary"
-                      />
-                    </label>
-                    <label className="block space-y-1.5">
-                      <span className="text-sm font-medium text-ink-primary">
-                        Password (min 12 characters)
-                      </span>
-                      <input
-                        type="password"
-                        value={intent.superadmin.password}
-                        onChange={(e) =>
-                          setIntent({
-                            ...intent,
-                            superadmin: { ...intent.superadmin, password: e.target.value },
-                          })
-                        }
-                        className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 text-sm text-ink-primary"
-                      />
-                    </label>
-                    <label className="block space-y-1.5">
-                      <span className="text-sm font-medium text-ink-primary">Confirm Password</span>
-                      <input
-                        type="password"
-                        value={confirmPassword}
-                        onChange={(e) => setConfirmPassword(e.target.value)}
-                        className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 text-sm text-ink-primary"
-                      />
-                    </label>
+                  <div className="space-y-6">
+                    {/* Primary SuperAdmin */}
+                    <div className="space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-sm font-semibold text-ink-primary">
+                          Primary Administrator
+                        </h3>
+                        <span className="rounded-full bg-accent-soft px-2.5 py-0.5 font-mono text-[11px] font-medium text-accent">
+                          SUPER_ADMIN
+                        </span>
+                      </div>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <label className="block space-y-1.5">
+                          <span className="text-sm font-medium text-ink-primary">Username</span>
+                          <input
+                            type="text"
+                            value={intent.superadmin.username}
+                            onChange={(e) =>
+                              setIntent({
+                                ...intent,
+                                superadmin: { ...intent.superadmin, username: e.target.value },
+                              })
+                            }
+                            placeholder="admin"
+                            className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 text-sm text-ink-primary"
+                          />
+                        </label>
+                        <label className="block space-y-1.5">
+                          <span className="text-sm font-medium text-ink-primary">Email Address</span>
+                          <input
+                            type="email"
+                            value={intent.superadmin.email}
+                            onChange={(e) =>
+                              setIntent({
+                                ...intent,
+                                superadmin: { ...intent.superadmin, email: e.target.value },
+                              })
+                            }
+                            placeholder="admin@company.com"
+                            className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 text-sm text-ink-primary"
+                          />
+                        </label>
+                        <label className="block space-y-1.5">
+                          <span className="text-sm font-medium text-ink-primary">
+                            Password (min 12 characters)
+                          </span>
+                          <div className="relative flex items-center">
+                            <input
+                              type={showPrimaryPassword ? 'text' : 'password'}
+                              value={intent.superadmin.password}
+                              onChange={(e) =>
+                                setIntent({
+                                  ...intent,
+                                  superadmin: { ...intent.superadmin, password: e.target.value },
+                                })
+                              }
+                              className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas pl-3 pr-11 text-sm text-ink-primary"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowPrimaryPassword((v) => !v)}
+                              aria-label={showPrimaryPassword ? 'Hide password' : 'Show password'}
+                              className="absolute right-0 flex h-11 w-11 items-center justify-center rounded-r-lg text-ink-muted hover:text-ink-primary"
+                            >
+                              {showPrimaryPassword ? (
+                                <EyeOff className="h-4 w-4" aria-hidden="true" />
+                              ) : (
+                                <Eye className="h-4 w-4" aria-hidden="true" />
+                              )}
+                            </button>
+                          </div>
+                        </label>
+                        <label className="block space-y-1.5">
+                          <span className="text-sm font-medium text-ink-primary">
+                            Confirm Password
+                          </span>
+                          <div className="relative flex items-center">
+                            <input
+                              type={showConfirmPassword ? 'text' : 'password'}
+                              value={confirmPassword}
+                              onChange={(e) => setConfirmPassword(e.target.value)}
+                              className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas pl-3 pr-11 text-sm text-ink-primary"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowConfirmPassword((v) => !v)}
+                              aria-label={
+                                showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'
+                              }
+                              className="absolute right-0 flex h-11 w-11 items-center justify-center rounded-r-lg text-ink-muted hover:text-ink-primary"
+                            >
+                              {showConfirmPassword ? (
+                                <EyeOff className="h-4 w-4" aria-hidden="true" />
+                              ) : (
+                                <Eye className="h-4 w-4" aria-hidden="true" />
+                              )}
+                            </button>
+                          </div>
+                        </label>
+                      </div>
+                    </div>
+
+                    {/* Additional Initial Accounts */}
+                    <div className="space-y-4 border-t border-border-subtle pt-5">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <h3 className="text-sm font-semibold text-ink-primary">
+                            Additional Initial Accounts
+                          </h3>
+                          <p className="mt-0.5 text-xs text-ink-secondary">
+                            Optionally pre-create extra admins or team members with assigned roles.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setIntent({
+                              ...intent,
+                              additional_accounts: [
+                                ...(intent.additional_accounts ?? []),
+                                { username: '', email: '', password: '', role: 'ADMIN' },
+                              ],
+                            })
+                          }
+                          className="min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface-elevated px-3.5 text-xs font-medium text-ink-primary hover:bg-surface-subtle active:bg-surface-hover"
+                        >
+                          <Plus className="h-4 w-4 text-accent" aria-hidden="true" />
+                          <span>Add Account</span>
+                        </button>
+                      </div>
+
+                      {(intent.additional_accounts ?? []).length === 0 ? (
+                        <p className="rounded-xl bg-surface-sidebar px-4 py-3 text-xs text-ink-secondary">
+                          No additional accounts added yet. Click <strong>Add Account</strong> to
+                          seed more users on first boot.
+                        </p>
+                      ) : (
+                        <div className="divide-y divide-border-subtle">
+                          {(intent.additional_accounts ?? []).map((acc, idx) => {
+                            const pwVisible = Boolean(visibleAccountPasswords[idx])
+                            const updateAcc = (patch: Partial<typeof acc>) => {
+                              const next = [...(intent.additional_accounts ?? [])]
+                              next[idx] = { ...next[idx], ...patch }
+                              setIntent({ ...intent, additional_accounts: next })
+                            }
+                            const removeAcc = () => {
+                              const next = (intent.additional_accounts ?? []).filter(
+                                (_, i) => i !== idx,
+                              )
+                              setIntent({ ...intent, additional_accounts: next })
+                            }
+                            return (
+                              <div key={idx} className="space-y-3 py-4 first:pt-1">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-mono text-xs font-medium text-ink-muted tabular-nums">
+                                    Account #{idx + 2}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={removeAcc}
+                                    aria-label={`Remove account ${idx + 2}`}
+                                    className="min-h-9 inline-flex items-center gap-1 rounded-md px-2.5 text-xs font-medium text-status-error hover:bg-status-error-soft"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span>Remove</span>
+                                  </button>
+                                </div>
+                                <div className="grid gap-3 sm:grid-cols-2">
+                                  <label className="block space-y-1">
+                                    <span className="text-xs font-medium text-ink-secondary">
+                                      Username
+                                    </span>
+                                    <input
+                                      type="text"
+                                      value={acc.username}
+                                      onChange={(e) => updateAcc({ username: e.target.value })}
+                                      placeholder="teammate"
+                                      className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 text-sm text-ink-primary"
+                                    />
+                                  </label>
+                                  <label className="block space-y-1">
+                                    <span className="text-xs font-medium text-ink-secondary">
+                                      Email Address
+                                    </span>
+                                    <input
+                                      type="email"
+                                      value={acc.email}
+                                      onChange={(e) => updateAcc({ email: e.target.value })}
+                                      placeholder="teammate@company.com"
+                                      className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 text-sm text-ink-primary"
+                                    />
+                                  </label>
+                                  <label className="block space-y-1">
+                                    <span className="text-xs font-medium text-ink-secondary">
+                                      Role
+                                    </span>
+                                    <select
+                                      value={acc.role}
+                                      onChange={(e) =>
+                                        updateAcc({ role: e.target.value as AccountRole })
+                                      }
+                                      className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 text-sm text-ink-primary"
+                                    >
+                                      {ROLE_OPTIONS.map((opt) => (
+                                        <option key={opt.value} value={opt.value}>
+                                          {opt.label}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </label>
+                                  <label className="block space-y-1">
+                                    <span className="text-xs font-medium text-ink-secondary">
+                                      Password (min 12 chars)
+                                    </span>
+                                    <div className="relative flex items-center">
+                                      <input
+                                        type={pwVisible ? 'text' : 'password'}
+                                        value={acc.password}
+                                        onChange={(e) => updateAcc({ password: e.target.value })}
+                                        className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas pl-3 pr-11 text-sm text-ink-primary"
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setVisibleAccountPasswords((prev) => ({
+                                            ...prev,
+                                            [idx]: !prev[idx],
+                                          }))
+                                        }
+                                        aria-label={pwVisible ? 'Hide password' : 'Show password'}
+                                        className="absolute right-0 flex h-11 w-11 items-center justify-center rounded-r-lg text-ink-muted hover:text-ink-primary"
+                                      >
+                                        {pwVisible ? (
+                                          <EyeOff className="h-4 w-4" aria-hidden="true" />
+                                        ) : (
+                                          <Eye className="h-4 w-4" aria-hidden="true" />
+                                        )}
+                                      </button>
+                                    </div>
+                                  </label>
+                                </div>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )}
               </section>
@@ -1371,17 +1607,181 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                   )}
                 </div>
 
-                {/* Live Deploy Stream */}
-                <div className="rounded-2xl border border-border-subtle bg-surface-elevated p-5 sm:p-6">
-                  <div className="flex items-center gap-2">
-                    <Activity className="h-4 w-4 text-accent" aria-hidden="true" />
-                    <h2 className="text-base font-semibold text-ink-primary">Rollout Activity</h2>
+                {/* Interactive Rollout Activity Console */}
+                <div className="space-y-4 rounded-2xl border border-border-subtle bg-surface-elevated p-5 sm:p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <Activity className="h-4 w-4 text-accent" aria-hidden="true" />
+                      <h2 className="text-base font-semibold text-ink-primary">Rollout Activity</h2>
+                      {logs.length > 0 ? (
+                        <span className="rounded-full bg-surface-sidebar px-2 py-0.5 font-mono text-[11px] text-ink-secondary tabular-nums">
+                          {logs.length} lines
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setAutoScroll((v) => !v)}
+                        className={`min-h-9 rounded-lg border px-2.5 text-xs font-medium ${
+                          autoScroll
+                            ? 'border-accent/30 bg-accent-soft text-accent'
+                            : 'border-border-strong bg-surface-elevated text-ink-secondary hover:bg-surface-subtle'
+                        }`}
+                      >
+                        {autoScroll ? 'Auto-scroll: On' : 'Auto-scroll: Paused'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={logs.length === 0}
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(logs.join('\n'))
+                            setLogsCopied(true)
+                            window.setTimeout(() => setLogsCopied(false), 1800)
+                          } catch {
+                            // Ignore clipboard restriction
+                          }
+                        }}
+                        className="min-h-9 inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface-elevated px-2.5 text-xs font-medium text-ink-primary hover:bg-surface-subtle disabled:opacity-40"
+                      >
+                        {logsCopied ? (
+                          <Check className="h-3.5 w-3.5 text-status-ready" aria-hidden="true" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                        <span>{logsCopied ? 'Copied' : 'Copy'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={logs.length === 0 || deploying}
+                        onClick={() => setLogs([])}
+                        className="min-h-9 rounded-lg border border-border-strong bg-surface-elevated px-2.5 text-xs font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary disabled:opacity-40"
+                      >
+                        Clear
+                      </button>
+                    </div>
                   </div>
-                  <pre className="mt-3 max-h-64 overflow-auto rounded-xl border border-border-subtle bg-surface-sidebar p-3.5 font-mono text-xs leading-relaxed text-ink-primary">
-                    {logs.length > 0
-                      ? logs.join('\n')
-                      : 'Ready. Click Deploy to run migrations, seed your SuperAdmin account, and start Rem.'}
-                  </pre>
+
+                  {/* Live Stage Progress Stepper */}
+                  <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+                    {ROLLOUT_STAGES.map((stage) => {
+                      const hasError = logs.some((l) => l.startsWith('ERROR:') || l.includes('failed'))
+                      const seenIdx = logs.findIndex((l) => l.includes(stage.tag))
+                      const isDone =
+                        seenIdx !== -1 &&
+                        (stage.id === 'done' ||
+                          ROLLOUT_STAGES.slice(
+                            ROLLOUT_STAGES.findIndex((s) => s.id === stage.id) + 1,
+                          ).some((next) => logs.some((l) => l.includes(next.tag))))
+                      const isActive = seenIdx !== -1 && !isDone
+                      return (
+                        <div
+                          key={stage.id}
+                          className={`rounded-lg border px-2.5 py-2 text-center text-xs font-medium ${
+                            isDone
+                              ? 'border-status-ready/30 bg-status-ready-soft text-status-ready'
+                              : isActive && hasError
+                                ? 'border-status-error/30 bg-status-error-soft text-status-error'
+                                : isActive
+                                  ? 'border-accent/30 bg-accent-soft text-accent'
+                                  : 'border-border-subtle bg-surface-sidebar text-ink-muted'
+                          }`}
+                        >
+                          {stage.label}
+                        </div>
+                      )
+                    })}
+                  </div>
+
+                  {/* Filter & Search Bar */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="inline-flex rounded-lg bg-surface-sidebar p-1">
+                      {(['all', 'steps', 'errors'] as const).map((f) => (
+                        <button
+                          key={f}
+                          type="button"
+                          onClick={() => setLogFilter(f)}
+                          className={`min-h-8 rounded-md px-2.5 text-xs font-medium capitalize ${
+                            logFilter === f
+                              ? 'bg-surface-elevated text-accent shadow-[var(--shadow-elevated)]'
+                              : 'text-ink-secondary hover:text-ink-primary'
+                          }`}
+                        >
+                          {f}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="relative min-w-[180px] flex-1">
+                      <Search
+                        className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted"
+                        aria-hidden="true"
+                      />
+                      <input
+                        type="text"
+                        value={logSearch}
+                        onChange={(e) => setLogSearch(e.target.value)}
+                        placeholder="Filter rollout logs..."
+                        className="min-h-9 w-full rounded-lg border border-border-strong bg-surface-canvas pl-8 pr-3 font-mono text-xs text-ink-primary"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Interactive Log Viewer */}
+                  <div className="max-h-72 overflow-y-auto rounded-xl border border-border-subtle bg-surface-sidebar p-3 font-mono text-xs leading-relaxed">
+                    {logs.length === 0 ? (
+                      <p className="text-ink-secondary">
+                        Ready. Click <strong>Deploy</strong> to run migrations, seed your initial
+                        accounts, and start Rem.
+                      </p>
+                    ) : (
+                      <div className="space-y-0.5">
+                        {logs
+                          .map((line, idx) => ({ line, idx }))
+                          .filter(({ line }) => {
+                            if (logFilter === 'errors') {
+                              return /error|failed|unhealthy|denied/i.test(line)
+                            }
+                            if (logFilter === 'steps') {
+                              return /^\[(deploy|infra|build|migrate|seed|rollout|ready|caddy|drain|done|snapshot|rollback|ollama)\]/i.test(
+                                line,
+                              )
+                            }
+                            return true
+                          })
+                          .filter(({ line }) =>
+                            logSearch.trim()
+                              ? line.toLowerCase().includes(logSearch.trim().toLowerCase())
+                              : true,
+                          )
+                          .map(({ line, idx }) => {
+                            const isErr = /ERROR:|error|unhealthy|failed/i.test(line)
+                            const isOk = /^\[done\]|Healthy|Pulled|Created|Started/i.test(line)
+                            const isStage = /^\[[a-z]+\]/i.test(line)
+                            return (
+                              <div
+                                key={idx}
+                                className={`flex gap-3 rounded px-1.5 py-0.5 ${
+                                  isErr
+                                    ? 'bg-status-error-soft text-status-error'
+                                    : isOk
+                                      ? 'text-status-ready'
+                                      : isStage
+                                        ? 'font-medium text-accent'
+                                        : 'text-ink-primary'
+                                }`}
+                              >
+                                <span className="w-7 shrink-0 select-none text-right text-ink-muted tabular-nums">
+                                  {idx + 1}
+                                </span>
+                                <span className="min-w-0 break-all whitespace-pre-wrap">{line}</span>
+                              </div>
+                            )
+                          })}
+                        <div ref={logEndRef} />
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 {/* Rollback Snapshots */}

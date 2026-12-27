@@ -1,6 +1,6 @@
 # Rendered by remctl — active upstream is persisted in active_upstream.conf
 {
-    admin unix//var/run/caddy/caddy-admin.sock
+    admin localhost:2019
 {{- if .IsLocalhost }}
     auto_https off
 {{- else if .ACMEEmail }}

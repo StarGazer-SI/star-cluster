@@ -60,6 +60,7 @@ const DEMO_BOOTSTRAP: OpsBootstrapResponse = {
       email: '',
       password: '',
     },
+    additional_accounts: [],
     tier0_overrides: {},
   },
   manifest: {

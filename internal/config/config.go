@@ -34,6 +34,13 @@ type SuperAdminConfig struct {
 	Password string `json:"password"`
 }
 
+type InitialAccountConfig struct {
+	Username string `json:"username"`
+	Email    string `json:"email"`
+	Password string `json:"password"`
+	Role     string `json:"role"` // SUPER_ADMIN | ADMIN | STAFF_USER | PUBLIC_USER
+}
+
 type ServicesConfig struct {
 	Postgres struct {
 		Mode        BackendMode `json:"mode"`
@@ -95,8 +102,9 @@ type ClusterIntent struct {
 	Autostart      bool              `json:"autostart"`
 	OfflineMode    bool              `json:"offline_mode"`
 	Services       ServicesConfig    `json:"services"`
-	SuperAdmin     SuperAdminConfig  `json:"superadmin"`
-	Tier0Overrides map[string]string `json:"tier0_overrides"`
+	SuperAdmin         SuperAdminConfig       `json:"superadmin"`
+	AdditionalAccounts []InitialAccountConfig `json:"additional_accounts"`
+	Tier0Overrides     map[string]string      `json:"tier0_overrides"`
 }
 
 type GeneratedSecrets struct {
