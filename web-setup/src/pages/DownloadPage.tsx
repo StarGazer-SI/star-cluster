@@ -16,6 +16,7 @@ interface ReleaseInfo {
   loadedFromGitHub: boolean
 }
 
+
 const GITHUB_REPO = 'StarGazer-SI/star-cluster'
 const FALLBACK_VERSION = '0.1.0'
 const FALLBACK_RELEASE: ReleaseInfo = {
