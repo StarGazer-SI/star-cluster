@@ -46,7 +46,7 @@ const DEMO_BOOTSTRAP: OpsBootstrapResponse = {
         provider_url: 'http://ollama:11434/v1',
         api_key: '',
         model: 'nomic-embed-text',
-        dimensions: '768',
+        dimensions: '',
         send_dimensions: false,
       },
       reranker: {

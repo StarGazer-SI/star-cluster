@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"os/exec"
+	"strconv"
 	"strings"
 	"time"
 
@@ -68,7 +69,7 @@ func RunAll(ctx context.Context, intent config.ClusterIntent) []Result {
 
 	if intent.Services.Embeddings.Mode == config.ModeExternal {
 		embURL, embKey := resolveExternalEmbeddingProvider(intent)
-		results = append(results, CheckEmbeddings(ctx, embURL, embKey, intent.Services.Embeddings.Model))
+		results = append(results, CheckEmbeddings(ctx, embURL, embKey, intent.Services.Embeddings.Model, intent.Services.Embeddings.Dimensions, intent.Services.Embeddings.SendDimensions))
 	} else {
 		results = append(results, Result{ID: "embeddings", Label: "Embeddings (Ollama)", Status: "ready", Detail: fmt.Sprintf("Local Ollama embedding model %s", intent.Services.Embeddings.Model)})
 	}
@@ -225,9 +226,27 @@ func CheckVisionLLM(ctx context.Context, baseURL, apiKey, model string) Result {
 }
 
 // CheckEmbeddings verifies the embedding provider and inspects vector dimensionality.
-func CheckEmbeddings(ctx context.Context, baseURL, apiKey, model string) Result {
+func CheckEmbeddings(ctx context.Context, baseURL, apiKey, model, expectedDim string, sendDims bool) Result {
 	endpoint := strings.TrimRight(baseURL, "/") + "/embeddings"
-	raw, _ := json.Marshal(map[string]any{"model": model, "input": "healthcheck"})
+	payload := map[string]any{"model": model, "input": "healthcheck"}
+	expectedDimInt := 0
+	if trimmed := strings.TrimSpace(expectedDim); trimmed != "" {
+		parsed, err := strconv.Atoi(trimmed)
+		if err != nil || parsed <= 0 {
+			return Result{
+				ID:          "embeddings",
+				Label:       "Embeddings Probe",
+				Status:      "error",
+				Detail:      fmt.Sprintf("Invalid EMBEDDING_DIMENSIONS value %q (must be a positive integer or blank)", expectedDim),
+				Remediation: "Leave Embedding Dimensions blank to auto-detect, or enter a positive integer.",
+			}
+		}
+		expectedDimInt = parsed
+		if sendDims {
+			payload["dimensions"] = expectedDimInt
+		}
+	}
+	raw, _ := json.Marshal(payload)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(raw))
 	if err != nil {
 		return Result{ID: "embeddings", Label: "Embeddings Probe", Status: "error", Detail: err.Error()}
@@ -255,6 +274,15 @@ func CheckEmbeddings(ctx context.Context, baseURL, apiKey, model string) Result 
 	dim := 0
 	if len(body.Data) > 0 {
 		dim = len(body.Data[0].Embedding)
+	}
+	if expectedDimInt > 0 && dim > 0 && dim != expectedDimInt {
+		return Result{
+			ID:          "embeddings",
+			Label:       "Embeddings Probe",
+			Status:      "error",
+			Detail:      fmt.Sprintf("Dimension mismatch: configured EMBEDDING_DIMENSIONS=%d, but model %s returned %d dims", expectedDimInt, model, dim),
+			Remediation: fmt.Sprintf("Clear Embedding Dimensions to auto-detect (%d), update it to %d, or enable 'Send dimensions' if your provider supports Matryoshka truncation.", dim, dim),
+		}
 	}
 	return Result{ID: "embeddings", Label: "Embeddings Probe", Status: "ready", Detail: fmt.Sprintf("Model %s OK (detected %d dims)", model, dim)}
 }

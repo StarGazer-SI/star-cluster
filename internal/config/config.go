@@ -185,7 +185,7 @@ func DefaultIntent() ClusterIntent {
 	intent.Services.Embeddings.Mode = ModeManaged
 	intent.Services.Embeddings.ProviderURL = "http://ollama:11434/v1"
 	intent.Services.Embeddings.Model = "nomic-embed-text"
-	intent.Services.Embeddings.Dimensions = "768"
+	intent.Services.Embeddings.Dimensions = ""
 	intent.Services.Reranker.Enabled = false
 	intent.Services.Reranker.Backend = "litellm_rerank"
 	intent.Services.Reranker.Provider = "cohere"
@@ -402,8 +402,10 @@ func RenderEnvMap(intent ClusterIntent, secrets GeneratedSecrets, lock Lockfile,
 
 	if intent.OfflineMode {
 		env["REM_SERVER_IMAGE"] = lock.Images["rem_offline"]
+		env["DOCLING_ARTIFACTS_PATH"] = "/app/.cache/docling"
 	} else {
 		env["REM_SERVER_IMAGE"] = lock.Images["rem_slim"]
+		env["DOCLING_ARTIFACTS_PATH"] = ""
 	}
 
 	if isLocal {

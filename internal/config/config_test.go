@@ -53,4 +53,16 @@ func TestRenderEnvMapDefaultsAndSplitHorizon(t *testing.T) {
 	if env["RUN_MIGRATIONS_ON_START"] != "false" {
 		t.Fatalf("expected RUN_MIGRATIONS_ON_START=false for dedicated migrate job")
 	}
+	if env["EMBEDDING_DIMENSIONS"] != "" {
+		t.Fatalf("expected blank default EMBEDDING_DIMENSIONS for auto-detect, got %q", env["EMBEDDING_DIMENSIONS"])
+	}
+	if env["DOCLING_ARTIFACTS_PATH"] != "" {
+		t.Fatalf("expected blank DOCLING_ARTIFACTS_PATH in online/slim mode, got %q", env["DOCLING_ARTIFACTS_PATH"])
+	}
+
+	intent.OfflineMode = true
+	offlineEnv := config.RenderEnvMap(intent, sec, lock, "/opt/rem")
+	if offlineEnv["DOCLING_ARTIFACTS_PATH"] != "/app/.cache/docling" {
+		t.Fatalf("expected /app/.cache/docling in offline mode, got %q", offlineEnv["DOCLING_ARTIFACTS_PATH"])
+	}
 }
