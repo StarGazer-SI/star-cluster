@@ -395,14 +395,13 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
     }
   }
 
-  const liveUrl = useMemo(() => {
-    const domain = (intent.domain || 'localhost').trim()
-    if (!domain || domain === 'localhost' || domain === '127.0.0.1') {
-      const port = intent.http_port || 80
-      return port === 80 ? 'http://localhost' : `http://localhost:${port}`
-    }
-    return `https://${domain}`
-  }, [intent.domain, intent.http_port])
+  const trimmedDomain = (intent.domain || 'localhost').trim()
+  const liveUrl =
+    !trimmedDomain || trimmedDomain === 'localhost' || trimmedDomain === '127.0.0.1'
+      ? (intent.http_port || 80) === 80
+        ? 'http://localhost'
+        : `http://localhost:${intent.http_port}`
+      : `https://${trimmedDomain}`
 
   const handleDeploy = async () => {
     setDeploying(true)
