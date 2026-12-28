@@ -224,25 +224,35 @@ func Execute(ctx context.Context, opts Options) error {
 		return fmt.Errorf("save host state: %w", err)
 	}
 
-	// Optional final external edge readiness check on localhost
+	liveURL := fmt.Sprintf("https://%s", opts.Intent.Domain)
 	if config.IsLocalhost(opts.Intent.Domain) {
 		port := opts.Intent.HTTPPort
 		if port == 0 {
 			port = 80
+		}
+		if port == 80 {
+			liveURL = "http://localhost"
+		} else {
+			liveURL = fmt.Sprintf("http://localhost:%d", port)
 		}
 		edgeCtx, edgeCancel := context.WithTimeout(ctx, 20*time.Second)
 		defer edgeCancel()
 		_ = probes.WaitForReady(edgeCtx, fmt.Sprintf("http://127.0.0.1:%d/ready", port), "", "")
 	}
 
-	logf("[done] Rem is live on slot api-%s!", targetSlot)
+	logf("[done] Rem is live on slot api-%s! Access it at %s", targetSlot, liveURL)
 	return nil
 }
 
 func waitContainerReady(ctx context.Context, runner *docker.Runner, profiles []string, service string) error {
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
-	probeCmd := `import urllib.request, sys; r = urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=4); sys.exit(0 if r.status == 200 else 1)`
+	probeCmd := `import urllib.request, sys
+try:
+    r = urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=4)
+    sys.exit(0 if r.status == 200 else 1)
+except Exception:
+    sys.exit(1)`
 	for {
 		err := runner.RunCompose(ctx, profiles, nil, "exec", "-T", service, "python", "-c", probeCmd)
 		if err == nil {

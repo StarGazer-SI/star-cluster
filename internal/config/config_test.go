@@ -56,8 +56,8 @@ func TestRenderEnvMapDefaultsAndSplitHorizon(t *testing.T) {
 	if env["EMBEDDING_DIMENSIONS"] != "" {
 		t.Fatalf("expected blank default EMBEDDING_DIMENSIONS for auto-detect, got %q", env["EMBEDDING_DIMENSIONS"])
 	}
-	if env["DOCLING_ARTIFACTS_PATH"] != "" {
-		t.Fatalf("expected blank DOCLING_ARTIFACTS_PATH in online/slim mode, got %q", env["DOCLING_ARTIFACTS_PATH"])
+	if _, exists := env["DOCLING_ARTIFACTS_PATH"]; exists {
+		t.Fatalf("expected DOCLING_ARTIFACTS_PATH to be omitted in online/slim mode, got %q", env["DOCLING_ARTIFACTS_PATH"])
 	}
 
 	intent.OfflineMode = true

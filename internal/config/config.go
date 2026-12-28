@@ -405,7 +405,6 @@ func RenderEnvMap(intent ClusterIntent, secrets GeneratedSecrets, lock Lockfile,
 		env["DOCLING_ARTIFACTS_PATH"] = "/app/.cache/docling"
 	} else {
 		env["REM_SERVER_IMAGE"] = lock.Images["rem_slim"]
-		env["DOCLING_ARTIFACTS_PATH"] = ""
 	}
 
 	if isLocal {

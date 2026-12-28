@@ -7,6 +7,7 @@ import {
   Cpu,
   Database,
   Download,
+  ExternalLink,
   Eye,
   EyeOff,
   Globe,
@@ -394,6 +395,15 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
     }
   }
 
+  const liveUrl = useMemo(() => {
+    const domain = (intent.domain || 'localhost').trim()
+    if (!domain || domain === 'localhost' || domain === '127.0.0.1') {
+      const port = intent.http_port || 80
+      return port === 80 ? 'http://localhost' : `http://localhost:${port}`
+    }
+    return `https://${domain}`
+  }, [intent.domain, intent.http_port])
+
   const handleDeploy = async () => {
     setDeploying(true)
     setLogs(['[deploy] Starting configuration validation and rollout...'])
@@ -404,11 +414,27 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
           '[preview] Start via `remctl ui` or `remctl deploy` on the target host to execute live rollout.',
         ])
       } else {
-        await streamAction('/api/ops/deploy', { intent, force_reindex_ack: indexBoundUnlocked }, (line) => {
-          setLogs((prev) => [...prev, line])
-        })
+        let sawError = false
+        await streamAction(
+          '/api/ops/deploy',
+          { intent, force_reindex_ack: indexBoundUnlocked },
+          (line) => {
+            if (line.startsWith('ERROR:')) sawError = true
+            setLogs((prev) => [...prev, line])
+          },
+        )
         await loadData()
-        setFeedback({ tone: 'ready', text: 'Deployment completed cleanly.' })
+        if (sawError) {
+          setFeedback({
+            tone: 'error',
+            text: 'Deployment failed. Check Rollout Activity logs below.',
+          })
+        } else {
+          setFeedback({
+            tone: 'ready',
+            text: `Rem is live and ready at ${liveUrl}.`,
+          })
+        }
       }
     } catch (err) {
       setFeedback({
@@ -2176,6 +2202,31 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                       </button>
                     </div>
                   </div>
+
+                  {/* Live Access Banner once server is running */}
+                  {!deploying &&
+                  !logs.some((l) => l.startsWith('ERROR:')) &&
+                  (logs.some((l) => l.includes('[done]')) ||
+                    (bootstrap.initialized && bootstrap.active_slot !== 'none')) ? (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-status-ready/30 bg-status-ready-soft px-4 py-3">
+                      <div className="flex items-center gap-2 text-sm text-ink-primary">
+                        <Check className="h-4 w-4 shrink-0 text-status-ready" aria-hidden="true" />
+                        <span>
+                          Rem is live and accepting requests at{' '}
+                          <code className="font-mono text-xs font-medium">{liveUrl}</code>
+                        </span>
+                      </div>
+                      <a
+                        href={liveUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-h-9 inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 text-xs font-medium text-accent-ink hover:bg-accent-hover"
+                      >
+                        <span>Open Rem</span>
+                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      </a>
+                    </div>
+                  ) : null}
 
                   {/* Live Stage Progress Stepper */}
                   <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">

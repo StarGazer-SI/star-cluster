@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	starcluster "github.com/StarGazer-SI/star-cluster"
 	"github.com/StarGazer-SI/star-cluster/internal/config"
@@ -102,7 +103,7 @@ func (r *Runner) RunCompose(ctx context.Context, profiles []string, extraEnv []s
 	args := append(r.baseArgs(profiles), subArgs...)
 	cmd := exec.CommandContext(ctx, "docker", args...)
 	cmd.Dir = r.RemHome
-	cmd.Env = append(os.Environ(), extraEnv...)
+	cmd.Env = append(append(os.Environ(), "COMPOSE_ANSI=never", "NO_COLOR=1"), extraEnv...)
 
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
@@ -115,12 +116,20 @@ func (r *Runner) RunCompose(ctx context.Context, profiles []string, extraEnv []s
 	if err := cmd.Start(); err != nil {
 		return err
 	}
+	var logMu sync.Mutex
 	done := make(chan struct{}, 2)
 	stream := func(rd io.Reader) {
 		s := bufio.NewScanner(rd)
+		s.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 		for s.Scan() {
+			line := strings.TrimSpace(strings.ReplaceAll(s.Text(), "\r", ""))
+			if line == "" {
+				continue
+			}
 			if r.OnLog != nil {
-				r.OnLog(s.Text())
+				logMu.Lock()
+				r.OnLog(line)
+				logMu.Unlock()
 			}
 		}
 		done <- struct{}{}

@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/StarGazer-SI/star-cluster/internal/config"
@@ -361,11 +362,15 @@ func streamSSE(w http.ResponseWriter, fn func(send func(string)) error) {
 	w.Header().Set("Connection", "keep-alive")
 	flusher, _ := w.(http.Flusher)
 
+	var mu sync.Mutex
 	send := func(line string) {
-		_, _ = fmt.Fprintf(w, "data: %s\n\n", strings.ReplaceAll(line, "\n", " "))
+		clean := strings.ReplaceAll(strings.ReplaceAll(line, "\r", ""), "\n", " ")
+		mu.Lock()
+		_, _ = fmt.Fprintf(w, "data: %s\n\n", clean)
 		if flusher != nil {
 			flusher.Flush()
 		}
+		mu.Unlock()
 	}
 	if err := fn(send); err != nil {
 		send("ERROR: " + err.Error())
