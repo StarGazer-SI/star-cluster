@@ -18,12 +18,13 @@ import (
 )
 
 type MainRenderParams struct {
-	IsLocalhost    bool
+	IsPlainHTTP    bool
 	Domain         string
 	HTTPPort       int
 	ACMEEmail      string
 	ManagedMinIO   bool
 	MinIOSubdomain string
+	S3Bucket       string
 }
 
 type UpstreamRenderParams struct {
@@ -41,22 +42,27 @@ func RenderCaddyfile(intent config.ClusterIntent) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	isLocal := config.IsLocalhost(intent.Domain)
+	isPlainHTTP := config.IsPlainHTTPDomain(intent.Domain)
 	sub := strings.TrimSpace(intent.MinIOSubdomain)
-	if sub == "" && !isLocal {
+	if sub == "" && !isPlainHTTP {
 		sub = "s3." + strings.TrimSpace(intent.Domain)
 	}
 	port := intent.HTTPPort
 	if port == 0 {
 		port = 80
 	}
+	bucket := strings.Trim(strings.TrimSpace(intent.Services.S3.Bucket), "/")
+	if bucket == "" {
+		bucket = "project-storage"
+	}
 	params := MainRenderParams{
-		IsLocalhost:    isLocal,
+		IsPlainHTTP:    isPlainHTTP,
 		Domain:         strings.TrimSpace(intent.Domain),
 		HTTPPort:       port,
 		ACMEEmail:      strings.TrimSpace(intent.ACMEEmail),
 		ManagedMinIO:   intent.Services.S3.Mode == config.ModeManaged,
 		MinIOSubdomain: sub,
+		S3Bucket:       bucket,
 	}
 	var buf bytes.Buffer
 	if err := t.Execute(&buf, params); err != nil {

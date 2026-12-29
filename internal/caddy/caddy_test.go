@@ -45,3 +45,31 @@ func TestRenderActiveUpstreamInjectsSecretHeaderAndSSEFlush(t *testing.T) {
 		t.Fatalf("missing SSE flush_interval -1")
 	}
 }
+
+func TestRenderCaddyfileLANDomainProxiesMinIOOnPrimaryHTTPPort(t *testing.T) {
+	intent := config.DefaultIntent()
+	intent.Domain = "192.168.1.50"
+	intent.HTTPPort = 80
+	intent.Services.S3.Bucket = "team-files"
+
+	out, err := caddy.RenderCaddyfile(intent)
+	if err != nil {
+		t.Fatalf("RenderCaddyfile: %v", err)
+	}
+	text := string(out)
+	if !strings.Contains(text, "auto_https off") {
+		t.Fatalf("expected auto_https off for LAN IP:\n%s", text)
+	}
+	if !strings.Contains(text, ":80 {") {
+		t.Fatalf("expected wildcard :80 listener for LAN IP:\n%s", text)
+	}
+	if strings.Contains(text, "Strict-Transport-Security") {
+		t.Fatalf("did not expect HSTS header in LAN HTTP mode:\n%s", text)
+	}
+	if !strings.Contains(text, "@s3 path /team-files /team-files/*") {
+		t.Fatalf("expected Managed MinIO bucket proxy path in:\n%s", text)
+	}
+	if !strings.Contains(text, "header_up Host {http.request.host}") {
+		t.Fatalf("expected Host header passthrough for SigV4 in:\n%s", text)
+	}
+}

@@ -70,12 +70,59 @@ const ROLE_OPTIONS: Array<{ value: AccountRole; label: string }> = [
 
 const ROLLOUT_STAGES = [
   { id: 'infra', label: 'Infra', tag: '[infra]' },
+  { id: 'pull', label: 'Pull', tag: '[pull]' },
   { id: 'migrate', label: 'Migrate', tag: '[migrate]' },
   { id: 'seed', label: 'Seed', tag: '[seed]' },
   { id: 'rollout', label: 'Boot', tag: '[rollout]' },
   { id: 'ready', label: 'Ready', tag: '[ready]' },
   { id: 'done', label: 'Live', tag: '[done]' },
 ] as const
+
+const DOCKER_LAYER_PROGRESS_RE =
+  /^([0-9a-f]{12})\s+(?:Waiting|Pulling fs layer|Downloading|Verifying Checksum|Download complete|Extracting|Pull complete|Already exists|Retrying)\b/i
+
+function appendRolloutLog(prev: string[], rawLine: string): string[] {
+  const layerMatch = DOCKER_LAYER_PROGRESS_RE.exec(rawLine)
+  if (layerMatch) {
+    const layerId = layerMatch[1].toLowerCase()
+    for (let i = prev.length - 1; i >= 0; i--) {
+      const existing = DOCKER_LAYER_PROGRESS_RE.exec(prev[i])
+      if (existing && existing[1].toLowerCase() === layerId) {
+        if (prev[i] === rawLine) return prev
+        const next = prev.slice()
+        next[i] = rawLine
+        return next
+      }
+    }
+  }
+  return [...prev, rawLine]
+}
+
+function normalizeSetupHost(domain: string): string {
+  let d = domain.trim().toLowerCase()
+  d = d.replace(/^https?:\/\//, '').replace(/\/.*$/, '')
+  if (d.startsWith('[') && d.includes(']')) {
+    return d.slice(1, d.indexOf(']'))
+  }
+  const colonIdx = d.indexOf(':')
+  if (colonIdx !== -1 && d.indexOf(':', colonIdx + 1) === -1) {
+    d = d.slice(0, colonIdx)
+  }
+  return d
+}
+
+function isPlainHTTPDomain(domain: string): boolean {
+  const d = normalizeSetupHost(domain)
+  if (!d || d === 'localhost' || d === '127.0.0.1' || d === '::1') return true
+  if (/^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(d)) return true
+  if (/^192\.168\.\d{1,3}\.\d{1,3}$/.test(d)) return true
+  if (/^169\.254\.\d{1,3}\.\d{1,3}$/.test(d)) return true
+  if (/^172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}$/.test(d)) return true
+  if (/^100\.(6[4-9]|[7-9]\d|1[0-1]\d|12[0-7])\.\d{1,3}\.\d{1,3}$/.test(d)) return true
+  if (/^(fc|fd|fe80)/i.test(d) && d.includes(':')) return true
+  if (/\.(local|lan|home|home\.arpa|internal|localdomain)$/.test(d)) return true
+  return !d.includes('.')
+}
 
 export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
   const [bootstrap, setBootstrap] = useState<OpsBootstrapResponse | null>(null)
@@ -122,11 +169,13 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
   const [logSearch, setLogSearch] = useState('')
   const [autoScroll, setAutoScroll] = useState(true)
   const [logsCopied, setLogsCopied] = useState(false)
-  const logEndRef = useRef<HTMLDivElement | null>(null)
+  const logContainerRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
-    if (autoScroll && logEndRef.current) {
-      logEndRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' })
+    const container = logContainerRef.current
+    if (autoScroll && container) {
+      // Scroll ONLY inside the log container — never call scrollIntoView, which yanks the outer page viewport.
+      container.scrollTop = container.scrollHeight
     }
   }, [logs, autoScroll])
 
@@ -231,7 +280,7 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
     )
   }
 
-  const isLocalhost = intent.domain.trim() === '' || intent.domain.trim().toLowerCase() === 'localhost'
+  const isPlainHTTP = isPlainHTTPDomain(intent.domain)
   const superadminPassword = intent.superadmin?.password ?? ''
   const superadminPasswordValid =
     bootstrap.initialized ||
@@ -395,13 +444,13 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
     }
   }
 
-  const trimmedDomain = (intent.domain || 'localhost').trim()
-  const liveUrl =
-    !trimmedDomain || trimmedDomain === 'localhost' || trimmedDomain === '127.0.0.1'
-      ? (intent.http_port || 80) === 80
-        ? 'http://localhost'
-        : `http://localhost:${intent.http_port}`
-      : `https://${trimmedDomain}`
+  const normalizedDomain = normalizeSetupHost(intent.domain || 'localhost') || 'localhost'
+  const formattedHost = normalizedDomain.includes(':') ? `[${normalizedDomain}]` : normalizedDomain
+  const liveUrl = isPlainHTTP
+    ? (intent.http_port || 80) === 80
+      ? `http://${formattedHost}`
+      : `http://${formattedHost}:${intent.http_port}`
+    : `https://${normalizedDomain}`
 
   const handleDeploy = async () => {
     setDeploying(true)
@@ -419,7 +468,7 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
           { intent, force_reindex_ack: indexBoundUnlocked },
           (line) => {
             if (line.startsWith('ERROR:')) sawError = true
-            setLogs((prev) => [...prev, line])
+            setLogs((prev) => appendRolloutLog(prev, line))
           },
         )
         await loadData()
@@ -450,7 +499,7 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
     setLogs([`[rollback] Restoring snapshot ${snapshotId}...`])
     try {
       await streamAction('/api/ops/rollback', { snapshot_id: snapshotId }, (line) => {
-        setLogs((prev) => [...prev, line])
+        setLogs((prev) => appendRolloutLog(prev, line))
       })
       await loadData()
       setFeedback({ tone: 'ready', text: `Rolled back to snapshot ${snapshotId}.` })
@@ -645,8 +694,12 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                     Network Address &amp; Automatic HTTPS
                   </h2>
                   <p className="mt-1 text-sm text-ink-secondary">
-                    Use <code className="font-mono text-xs">localhost</code> for local testing, or
-                    enter a public domain for automatic Let&apos;s Encrypt HTTPS via Caddy.
+                    Use <code className="font-mono text-xs">localhost</code> for this machine only,
+                    a private LAN IP / hostname (e.g.{' '}
+                    <code className="font-mono text-xs">192.168.1.50</code> or{' '}
+                    <code className="font-mono text-xs">rem.local</code>) for shared network access
+                    over HTTP (single port via Caddy), or a public domain for automatic Let&apos;s
+                    Encrypt HTTPS.
                   </p>
                 </div>
 
@@ -657,7 +710,7 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                       type="text"
                       value={intent.domain}
                       onChange={(e) => setIntent({ ...intent, domain: e.target.value })}
-                      placeholder="localhost or rem.example.com"
+                      placeholder="localhost, 192.168.1.50, or rem.example.com"
                       className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 text-sm text-ink-primary"
                     />
                   </label>
@@ -674,7 +727,7 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                     />
                   </label>
 
-                  {!isLocalhost ? (
+                  {!isPlainHTTP ? (
                     <>
                       <label className="block space-y-1.5">
                         <span className="text-sm font-medium text-ink-primary">HTTPS Port</span>
@@ -2228,7 +2281,7 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                   ) : null}
 
                   {/* Live Stage Progress Stepper */}
-                  <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+                  <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-7">
                     {ROLLOUT_STAGES.map((stage) => {
                       const hasError = logs.some((l) => l.startsWith('ERROR:') || l.includes('failed'))
                       const seenIdx = logs.findIndex((l) => l.includes(stage.tag))
@@ -2292,7 +2345,18 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                   </div>
 
                   {/* Interactive Log Viewer */}
-                  <div className="max-h-72 overflow-y-auto rounded-xl border border-border-subtle bg-surface-sidebar p-3 font-mono text-xs leading-relaxed">
+                  <div
+                    ref={logContainerRef}
+                    onScroll={() => {
+                      const el = logContainerRef.current
+                      if (!el) return
+                      const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= 24
+                      if (!atBottom && autoScroll) {
+                        setAutoScroll(false)
+                      }
+                    }}
+                    className="max-h-72 overflow-y-auto overscroll-contain rounded-xl border border-border-subtle bg-surface-sidebar p-3 font-mono text-xs leading-relaxed"
+                  >
                     {logs.length === 0 ? (
                       <p className="text-ink-secondary">
                         Ready. Click <strong>Deploy</strong> to run migrations, seed your initial
@@ -2307,7 +2371,7 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                               return /error|failed|unhealthy|denied/i.test(line)
                             }
                             if (logFilter === 'steps') {
-                              return /^\[(deploy|infra|build|migrate|seed|rollout|ready|caddy|drain|done|snapshot|rollback|ollama)\]/i.test(
+                              return /^\[(deploy|infra|pull|build|migrate|seed|rollout|ready|caddy|drain|done|snapshot|rollback|ollama)\]/i.test(
                                 line,
                               )
                             }
@@ -2342,7 +2406,6 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                               </div>
                             )
                           })}
-                        <div ref={logEndRef} />
                       </div>
                     )}
                   </div>

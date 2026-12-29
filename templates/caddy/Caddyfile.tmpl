@@ -1,14 +1,14 @@
 # Rendered by remctl — active upstream is persisted in active_upstream.conf
 {
     admin localhost:2019
-{{- if .IsLocalhost }}
+{{- if .IsPlainHTTP }}
     auto_https off
 {{- else if .ACMEEmail }}
     email {{ .ACMEEmail }}
 {{- end }}
 }
 
-{{- if .IsLocalhost }}
+{{- if .IsPlainHTTP }}
 :{{ .HTTPPort }} {
 {{- else }}
 {{ .Domain }} {
@@ -18,25 +18,36 @@
     header {
         X-Content-Type-Options "nosniff"
         Referrer-Policy "strict-origin-when-cross-origin"
-{{- if not .IsLocalhost }}
+{{- if not .IsPlainHTTP }}
         Strict-Transport-Security "max-age=31536000; includeSubDomains"
 {{- end }}
         -Server
     }
 
     import /etc/caddy/active_upstream.conf
+{{- if and .IsPlainHTTP .ManagedMinIO .S3Bucket }}
+
+    # Same-origin proxy for Managed MinIO presigned URLs on localhost & LAN (preserves Host for AWS SigV4)
+    @s3 path /{{ .S3Bucket }} /{{ .S3Bucket }}/*
+    handle @s3 {
+        reverse_proxy minio:9000 {
+            header_up Host {http.request.host}
+            flush_interval -1
+        }
+    }
+{{- end }}
 
     # Static Vite SPA (rem-web) served same-origin (VITE_API_BASE_URL="")
     handle {
         reverse_proxy web:8080
     }
 }
-{{- if and (not .IsLocalhost) .ManagedMinIO .MinIOSubdomain }}
+{{- if and (not .IsPlainHTTP) .ManagedMinIO .MinIOSubdomain }}
 
 {{ .MinIOSubdomain }} {
     # Split-horizon TLS proxy for MinIO presigned URLs (preserves AWS SigV4 Host header)
     reverse_proxy minio:9000 {
-        header_up Host {upstream_hostport}
+        header_up Host {http.request.host}
         flush_interval -1
     }
 }

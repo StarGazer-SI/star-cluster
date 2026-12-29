@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -346,15 +347,83 @@ func LoadState(remHome string) HostState {
 	return st
 }
 
-func IsLocalhost(domain string) bool {
+func normalizeHost(domain string) string {
 	d := strings.TrimSpace(strings.ToLower(domain))
-	return d == "" || d == "localhost" || d == "127.0.0.1"
+	d = strings.TrimPrefix(d, "https://")
+	d = strings.TrimPrefix(d, "http://")
+	d = strings.TrimSuffix(d, "/")
+	if idx := strings.IndexByte(d, '/'); idx != -1 {
+		d = d[:idx]
+	}
+	if host, _, err := net.SplitHostPort(d); err == nil {
+		d = host
+	}
+	return strings.Trim(d, "[]")
+}
+
+func isCGNATIP(ip net.IP) bool {
+	v4 := ip.To4()
+	if v4 == nil {
+		return false
+	}
+	// RFC 6598 Shared Address Space: 100.64.0.0/10 (Tailscale, CGNAT, private meshes)
+	return v4[0] == 100 && v4[1] >= 64 && v4[1] <= 127
+}
+
+func IsLocalhost(domain string) bool {
+	d := normalizeHost(domain)
+	return d == "" || d == "localhost" || d == "127.0.0.1" || d == "::1"
+}
+
+// IsLANHost reports whether domain is a private/LAN IP address (RFC 1918, link-local,
+// RFC 6598/Tailscale) or a local network hostname (.local, .lan, .home, .internal, or single-label).
+func IsLANHost(domain string) bool {
+	d := normalizeHost(domain)
+	if d == "" || IsLocalhost(d) {
+		return false
+	}
+	if ip := net.ParseIP(d); ip != nil {
+		return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || isCGNATIP(ip)
+	}
+	for _, suffix := range []string{".local", ".lan", ".home", ".home.arpa", ".internal", ".localdomain"} {
+		if strings.HasSuffix(d, suffix) {
+			return true
+		}
+	}
+	return !strings.Contains(d, ".")
+}
+
+// IsPlainHTTPDomain reports whether the deployment should run in plain HTTP mode
+// (auto_https off, COOKIE_SECURE=false, same-origin Caddy S3 proxy) instead of Let's Encrypt HTTPS.
+func IsPlainHTTPDomain(domain string) bool {
+	return IsLocalhost(domain) || IsLANHost(domain)
+}
+
+// PublicURL returns the user-facing browser URL for the configured domain and HTTP port.
+func PublicURL(domain string, httpPort int) string {
+	host := normalizeHost(domain)
+	if host == "" {
+		host = "localhost"
+	}
+	if IsPlainHTTPDomain(host) {
+		formattedHost := host
+		if strings.Contains(host, ":") {
+			formattedHost = "[" + host + "]"
+		}
+		port := nonZero(httpPort, 80)
+		if port == 80 {
+			return "http://" + formattedHost
+		}
+		return fmt.Sprintf("http://%s:%d", formattedHost, port)
+	}
+	return "https://" + host
 }
 
 // RenderEnvMap compiles ClusterIntent + GeneratedSecrets + Lockfile into the composite
 // Tier 0 environment map passed to Docker Compose.
 func RenderEnvMap(intent ClusterIntent, secrets GeneratedSecrets, lock Lockfile, remHome string) map[string]string {
 	isLocal := IsLocalhost(intent.Domain)
+	isPlainHTTP := IsPlainHTTPDomain(intent.Domain)
 	env := map[string]string{
 		"APP_NAME":                 "rem_ai",
 		"ENVIRONMENT":              "prod",
@@ -383,7 +452,7 @@ func RenderEnvMap(intent ClusterIntent, secrets GeneratedSecrets, lock Lockfile,
 		"ACCESS_JWT_EXPIRY_SEC":         "900",
 		"REFRESH_JWT_EXPIRY_SEC":        "604800",
 		"COOKIE_SAMESITE":               "lax",
-		"COOKIE_SECURE":                 boolStr(!isLocal),
+		"COOKIE_SECURE":                 boolStr(!isPlainHTTP),
 
 		// Compose & image wiring
 		"REM_ENV_FILE":       filepath.ToSlash(filepath.Join(remHome, ".env")),
@@ -408,13 +477,11 @@ func RenderEnvMap(intent ClusterIntent, secrets GeneratedSecrets, lock Lockfile,
 	}
 
 	if isLocal {
-		portSuffix := ""
-		if intent.HTTPPort != 0 && intent.HTTPPort != 80 {
-			portSuffix = fmt.Sprintf(":%d", intent.HTTPPort)
-		}
-		env["CORS_PROD_ORIGIN"] = fmt.Sprintf("http://localhost%s", portSuffix)
+		env["CORS_PROD_ORIGIN"] = PublicURL("localhost", intent.HTTPPort)
+	} else if isPlainHTTP {
+		env["CORS_PROD_ORIGIN"] = PublicURL("localhost", intent.HTTPPort) + "," + PublicURL(intent.Domain, intent.HTTPPort)
 	} else {
-		env["CORS_PROD_ORIGIN"] = fmt.Sprintf("https://%s", strings.TrimSpace(intent.Domain))
+		env["CORS_PROD_ORIGIN"] = PublicURL(intent.Domain, intent.HTTPPort)
 	}
 
 	// PostgreSQL
@@ -468,13 +535,14 @@ func RenderEnvMap(intent ClusterIntent, secrets GeneratedSecrets, lock Lockfile,
 		env["S3_BUCKET_NAME"] = nonEmpty(intent.Services.S3.Bucket, "project-storage")
 		env["S3_REGION"] = "local"
 		env["S3_AUTO_CREATE_BUCKET"] = "true"
-		if isLocal {
-			env["S3_PUBLIC_ENDPOINT_URL"] = "http://localhost:9000"
+		if isPlainHTTP {
+			// Proxy Managed MinIO bucket path through Caddy on the primary HTTP port (same-origin, single-port LAN & localhost)
+			env["S3_PUBLIC_ENDPOINT_URL"] = PublicURL(intent.Domain, intent.HTTPPort)
 			env["REM_MINIO_BIND"] = "127.0.0.1"
 		} else {
 			sub := strings.TrimSpace(intent.MinIOSubdomain)
 			if sub == "" {
-				sub = "s3." + strings.TrimSpace(intent.Domain)
+				sub = "s3." + normalizeHost(intent.Domain)
 			}
 			env["S3_PUBLIC_ENDPOINT_URL"] = "https://" + sub
 			env["REM_MINIO_BIND"] = "127.0.0.1"

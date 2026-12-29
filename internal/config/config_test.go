@@ -66,3 +66,55 @@ func TestRenderEnvMapDefaultsAndSplitHorizon(t *testing.T) {
 		t.Fatalf("expected /app/.cache/docling in offline mode, got %q", offlineEnv["DOCLING_ARTIFACTS_PATH"])
 	}
 }
+
+func TestLANAndLocalhostHTTPClassificationAndEnv(t *testing.T) {
+	plainCases := []string{
+		"",
+		"localhost",
+		"127.0.0.1",
+		"::1",
+		"192.168.1.50",
+		"10.0.0.12",
+		"172.16.4.8",
+		"100.64.1.25",
+		"rem-server.local",
+		"rem.lan",
+		"rem-box",
+	}
+	for _, host := range plainCases {
+		if !config.IsPlainHTTPDomain(host) {
+			t.Fatalf("expected %q to be classified as plain HTTP local/LAN host", host)
+		}
+	}
+
+	httpsCases := []string{
+		"rem.example.com",
+		"app.company.co.uk",
+		"8.8.8.8",
+	}
+	for _, host := range httpsCases {
+		if config.IsPlainHTTPDomain(host) {
+			t.Fatalf("expected %q to require HTTPS (non-local/LAN)", host)
+		}
+	}
+
+	intent := config.DefaultIntent()
+	intent.Domain = "192.168.1.50"
+	intent.HTTPPort = 8080
+	sec, _ := config.GenerateSecrets()
+	lock := config.Lockfile{ReleaseVersion: "0.1.0", Images: map[string]string{}}
+
+	env := config.RenderEnvMap(intent, sec, lock, "/opt/rem")
+	if env["COOKIE_SECURE"] != "false" {
+		t.Fatalf("expected COOKIE_SECURE=false for LAN IP, got %s", env["COOKIE_SECURE"])
+	}
+	if env["CORS_PROD_ORIGIN"] != "http://localhost:8080,http://192.168.1.50:8080" {
+		t.Fatalf("unexpected LAN CORS_PROD_ORIGIN: %s", env["CORS_PROD_ORIGIN"])
+	}
+	if env["S3_PUBLIC_ENDPOINT_URL"] != "http://192.168.1.50:8080" {
+		t.Fatalf("expected same-origin Caddy S3 endpoint for LAN, got %s", env["S3_PUBLIC_ENDPOINT_URL"])
+	}
+	if env["REM_MINIO_BIND"] != "127.0.0.1" {
+		t.Fatalf("expected MinIO bind to stay private on 127.0.0.1, got %s", env["REM_MINIO_BIND"])
+	}
+}

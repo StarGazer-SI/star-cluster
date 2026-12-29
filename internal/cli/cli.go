@@ -162,8 +162,8 @@ func cmdInit(ctx context.Context, remHome string, m *manifest.Manifest, lock con
 	fmt.Println("Rem — Interactive Setup Wizard (Star Cluster)")
 	fmt.Printf("State directory: %s\n\n", remHome)
 
-	intent.Domain = promptDefault(reader, "Primary domain ('localhost' for local HTTP or e.g. rem.example.com)", "localhost")
-	if !config.IsLocalhost(intent.Domain) {
+	intent.Domain = promptDefault(reader, "Primary domain ('localhost', LAN IP e.g. 192.168.1.50, or public domain e.g. rem.example.com)", "localhost")
+	if !config.IsPlainHTTPDomain(intent.Domain) {
 		intent.ACMEEmail = promptDefault(reader, "TLS certificate contact email (Let's Encrypt)", "")
 		intent.MinIOSubdomain = promptDefault(reader, "MinIO public subdomain (for HTTPS presigned URLs)", "s3."+intent.Domain)
 	}
@@ -452,7 +452,7 @@ func cmdUp(ctx context.Context, remHome string, lock config.Lockfile, args []str
 		fmt.Fprintf(os.Stderr, "up failed: %v\n", err)
 		return 1
 	}
-	if *wait && config.IsLocalhost(intent.Domain) {
+	if *wait && config.IsPlainHTTPDomain(intent.Domain) {
 		port := intent.HTTPPort
 		if port == 0 {
 			port = 80

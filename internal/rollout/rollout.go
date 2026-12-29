@@ -235,16 +235,11 @@ func Execute(ctx context.Context, opts Options) error {
 		return fmt.Errorf("save host state: %w", err)
 	}
 
-	liveURL := fmt.Sprintf("https://%s", opts.Intent.Domain)
-	if config.IsLocalhost(opts.Intent.Domain) {
+	liveURL := config.PublicURL(opts.Intent.Domain, opts.Intent.HTTPPort)
+	if config.IsPlainHTTPDomain(opts.Intent.Domain) {
 		port := opts.Intent.HTTPPort
 		if port == 0 {
 			port = 80
-		}
-		if port == 80 {
-			liveURL = "http://localhost"
-		} else {
-			liveURL = fmt.Sprintf("http://localhost:%d", port)
 		}
 		edgeCtx, edgeCancel := context.WithTimeout(ctx, 20*time.Second)
 		defer edgeCancel()
