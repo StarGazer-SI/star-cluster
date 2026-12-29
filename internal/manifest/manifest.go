@@ -144,9 +144,13 @@ func IndexBoundFingerprint(env map[string]string) string {
 	sort.Strings(keys)
 	h := sha256.New()
 	for _, k := range keys {
+		val := strings.TrimSpace(env[k])
+		if k == "EMBEDDING_MODEL_PROVIDER_URL" {
+			val = strings.TrimRight(val, "/")
+		}
 		h.Write([]byte(k))
 		h.Write([]byte("="))
-		h.Write([]byte(strings.TrimSpace(env[k])))
+		h.Write([]byte(val))
 		h.Write([]byte("\n"))
 	}
 	return hex.EncodeToString(h.Sum(nil))

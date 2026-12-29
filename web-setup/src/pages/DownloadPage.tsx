@@ -106,7 +106,9 @@ export function DownloadPage({ onOpenSetup }: DownloadPageProps) {
         os: 'macos' as TargetOS,
         label: 'macOS',
         subtitle: 'Apple Silicon (ARM64) & Intel · Native Installer Package',
-        primaryLabel: 'Download Installer (.pkg)',
+        primaryLabel: release.assets.some((a) => /\.pkg$/i.test(a.name)) || !release.loadedFromGitHub
+          ? 'Download Installer (.pkg)'
+          : 'Download Archive (.tar.gz)',
         downloadUrl: findAssetUrl(
           release,
           [/\.pkg$/i, /remctl_darwin_arm64\.tar\.gz$/i],

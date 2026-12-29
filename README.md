@@ -14,6 +14,8 @@
 
 ## Quick Start
 
+Download the guided native installer (`.msi`, `.pkg`, `.deb`, `.rpm`) or one-line install script from the [**Rem Download Page**](https://stargazer-rem.vercel.app) *(also mirrored on [GitHub Releases](https://github.com/StarGazer-SI/star-cluster/releases/latest))*, then configure and deploy:
+
 ```bash
 # Guided browser Setup Wizard (127.0.0.1:3001 with one-time token)
 remctl init --web
@@ -42,6 +44,8 @@ Set **Primary Domain** in the Setup Wizard (`remctl init --web` / `remctl ui`) o
 3. Allow inbound TCP traffic on your configured **HTTP Port** (default `80`) in the server's OS firewall for your **Private/LAN** network profile:
    - **Windows PowerShell (Admin):**
      ```powershell
+     # Ensure your LAN Wi-Fi/Ethernet adapter uses the Private network profile
+     Set-NetConnectionProfile -InterfaceAlias "Wi-Fi" -NetworkCategory Private
      New-NetFirewallRule -DisplayName "Rem HTTP (LAN)" -Direction Inbound -Protocol TCP -LocalPort 80 -Profile Private -Action Allow
      ```
    - **Linux (`ufw`):**
