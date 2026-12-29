@@ -57,7 +57,12 @@ jobs:
           npm run build
           Pop-Location
           go run github.com/akavel/rsrc@v0.10.2 -ico packaging/wix/rem.ico -arch amd64 -o cmd/remctl/rsrc_windows_amd64.syso
-          go build -ldflags="-s -w" -o dist/remctl.exe ./cmd/remctl
+          $tagVer = ("${{ github.ref_name }}" -replace '^v','')
+          if (-not $tagVer) { $tagVer = "0.1.0" }
+          $shortSha = git rev-parse --short HEAD
+          $buildDate = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+          $ldflags = "-s -w -X github.com/StarGazer-SI/star-cluster/internal/version.Version=$tagVer -X github.com/StarGazer-SI/star-cluster/internal/version.Commit=$shortSha -X github.com/StarGazer-SI/star-cluster/internal/version.BuildDate=$buildDate"
+          go build -ldflags="$ldflags" -o dist/remctl.exe ./cmd/remctl
           Remove-Item cmd/remctl/rsrc_windows_amd64.syso -ErrorAction SilentlyContinue
       - name: Build WiX v4 MSI installer
         shell: pwsh

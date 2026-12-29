@@ -147,6 +147,10 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
   // Index-bound unlock modal state
   const [indexBoundUnlocked, setIndexBoundUnlocked] = useState(false)
   const [indexBoundModalOpen, setIndexBoundModalOpen] = useState(false)
+  const savedExternalLLMUrlRef = useRef<string>('')
+  const savedExternalLLMKeyRef = useRef<string>('')
+  const savedExternalEmbedUrlRef = useRef<string>('')
+  const savedExternalEmbedKeyRef = useRef<string>('')
 
   // Live probes & deploy stream
   const [probes, setProbes] = useState<ProbeResult[]>([])
@@ -184,16 +188,42 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
     setLoadError(null)
     try {
       const res = await fetchBootstrap()
+      const rawLLM = res.data.intent?.services?.llm
+      const rawEmb = res.data.intent?.services?.embeddings
+      const resolvedLLMUrl = (rawLLM?.provider_url ?? '').trim()
+      let resolvedEmbUrl = (rawEmb?.provider_url ?? '').trim()
+      if (
+        rawEmb?.mode === 'external' &&
+        (!resolvedEmbUrl || resolvedEmbUrl === 'http://ollama:11434/v1') &&
+        rawLLM?.mode === 'external' &&
+        resolvedLLMUrl
+      ) {
+        resolvedEmbUrl = resolvedLLMUrl
+      }
+      if (rawLLM?.mode === 'external' && resolvedLLMUrl && !resolvedLLMUrl.includes('11434')) {
+        savedExternalLLMUrlRef.current = resolvedLLMUrl
+      }
+      if (rawLLM?.api_key) {
+        savedExternalLLMKeyRef.current = rawLLM.api_key
+      }
+      if (rawEmb?.mode === 'external' && resolvedEmbUrl && !resolvedEmbUrl.includes('11434')) {
+        savedExternalEmbedUrlRef.current = resolvedEmbUrl
+      }
+      if (rawEmb?.api_key) {
+        savedExternalEmbedKeyRef.current = rawEmb.api_key
+      }
       const normalizedIntent: ClusterIntent = {
         ...res.data.intent,
         services: {
           ...res.data.intent.services,
           llm: {
             ...res.data.intent.services.llm,
+            provider_url: resolvedLLMUrl,
             reasoning_effort: res.data.intent?.services?.llm?.reasoning_effort ?? '',
           },
           embeddings: {
             ...res.data.intent.services.embeddings,
+            provider_url: resolvedEmbUrl,
             send_dimensions: Boolean(res.data.intent?.services?.embeddings?.send_dimensions),
           },
           reranker: {
@@ -1544,8 +1574,30 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                           <button
                             type="button"
                             onClick={() => {
+                              const canUpdateEmbeddings = !bootstrap.initialized || indexBoundUnlocked
                               setIntent((prev) => {
                                 if (!prev) return prev
+                                if (
+                                  prev.services.llm.provider_url.trim() &&
+                                  !prev.services.llm.provider_url.includes('11434')
+                                ) {
+                                  savedExternalLLMUrlRef.current =
+                                    prev.services.llm.provider_url.trim()
+                                }
+                                if (prev.services.llm.api_key) {
+                                  savedExternalLLMKeyRef.current = prev.services.llm.api_key
+                                }
+                                if (
+                                  prev.services.embeddings.provider_url.trim() &&
+                                  !prev.services.embeddings.provider_url.includes('11434')
+                                ) {
+                                  savedExternalEmbedUrlRef.current =
+                                    prev.services.embeddings.provider_url.trim()
+                                }
+                                if (prev.services.embeddings.api_key) {
+                                  savedExternalEmbedKeyRef.current =
+                                    prev.services.embeddings.api_key
+                                }
                                 return {
                                   ...prev,
                                   services: {
@@ -1556,18 +1608,22 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                                       provider_url: 'http://host.docker.internal:11434/v1',
                                       api_key: '',
                                     },
-                                    embeddings: {
-                                      ...prev.services.embeddings,
-                                      mode: 'external',
-                                      provider_url: 'http://host.docker.internal:11434/v1',
-                                      api_key: '',
-                                    },
+                                    embeddings: canUpdateEmbeddings
+                                      ? {
+                                          ...prev.services.embeddings,
+                                          mode: 'external',
+                                          provider_url: 'http://host.docker.internal:11434/v1',
+                                          api_key: '',
+                                        }
+                                      : prev.services.embeddings,
                                   },
                                 }
                               })
                               setFeedback({
                                 tone: 'ready',
-                                text: 'Routed LLM & Embeddings to native host Ollama (http://host.docker.internal:11434/v1) for direct GPU acceleration.',
+                                text: canUpdateEmbeddings
+                                  ? 'Routed LLM & Embeddings to native host Ollama (http://host.docker.internal:11434/v1) for direct GPU acceleration.'
+                                  : 'Routed Main LLM to native host Ollama. Embeddings stayed locked to protect your Qdrant index (click Unlock Embedding Fields to change them).',
                               })
                             }}
                             className="min-h-8 rounded-lg bg-accent px-3 text-xs font-medium text-accent-ink hover:bg-accent-hover"
@@ -1687,17 +1743,37 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                       onChange={(m) => {
                         setIntent((prev) => {
                           if (!prev) return prev
+                          if (
+                            prev.services.llm.mode === 'external' &&
+                            prev.services.llm.provider_url.trim() &&
+                            !prev.services.llm.provider_url.includes('11434')
+                          ) {
+                            savedExternalLLMUrlRef.current = prev.services.llm.provider_url.trim()
+                          }
+                          if (prev.services.llm.api_key) {
+                            savedExternalLLMKeyRef.current = prev.services.llm.api_key
+                          }
                           const nextURL =
                             m === 'external'
-                              ? prev.services.llm.provider_url === 'http://ollama:11434/v1'
-                                ? ''
+                              ? prev.services.llm.provider_url.includes('11434') ||
+                                !prev.services.llm.provider_url.trim()
+                                ? savedExternalLLMUrlRef.current
                                 : prev.services.llm.provider_url
                               : 'http://ollama:11434/v1'
+                          const nextKey =
+                            m === 'external'
+                              ? prev.services.llm.api_key || savedExternalLLMKeyRef.current
+                              : prev.services.llm.api_key
                           return {
                             ...prev,
                             services: {
                               ...prev.services,
-                              llm: { ...prev.services.llm, mode: m, provider_url: nextURL },
+                              llm: {
+                                ...prev.services.llm,
+                                mode: m,
+                                provider_url: nextURL,
+                                api_key: nextKey,
+                              },
                             },
                           }
                         })
@@ -1715,15 +1791,19 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                           <input
                             type="text"
                             value={intent.services.llm.provider_url}
-                            onChange={(e) =>
+                            onChange={(e) => {
+                              const val = e.target.value
+                              if (val.trim() && !val.includes('11434')) {
+                                savedExternalLLMUrlRef.current = val.trim()
+                              }
                               setIntent({
                                 ...intent,
                                 services: {
                                   ...intent.services,
-                                  llm: { ...intent.services.llm, provider_url: e.target.value },
+                                  llm: { ...intent.services.llm, provider_url: val },
                                 },
                               })
-                            }
+                            }}
                             className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary"
                           />
                         </label>
@@ -1733,15 +1813,17 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                             <input
                               type={showLLMKey ? 'text' : 'password'}
                               value={intent.services.llm.api_key}
-                              onChange={(e) =>
+                              onChange={(e) => {
+                                const val = e.target.value
+                                if (val) savedExternalLLMKeyRef.current = val
                                 setIntent({
                                   ...intent,
                                   services: {
                                     ...intent.services,
-                                    llm: { ...intent.services.llm, api_key: e.target.value },
+                                    llm: { ...intent.services.llm, api_key: val },
                                   },
                                 })
-                              }
+                              }}
                               className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas pl-3 pr-11 font-mono text-xs text-ink-primary"
                             />
                             <button
@@ -1882,33 +1964,70 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                         Independent dense embedding provider and model for Qdrant semantic search.
                       </p>
                     </div>
-                    <ModeToggle
-                      mode={intent.services.embeddings.mode}
-                      managedLabel="Local Ollama"
-                      externalLabel="Cloud / External API"
-                      onChange={(m) => {
-                        setIntent((prev) => {
-                          if (!prev) return prev
-                          const nextURL =
-                            m === 'external'
-                              ? prev.services.embeddings.provider_url === 'http://ollama:11434/v1'
-                                ? ''
-                                : prev.services.embeddings.provider_url
-                              : 'http://ollama:11434/v1'
-                          return {
-                            ...prev,
-                            services: {
-                              ...prev.services,
-                              embeddings: {
-                                ...prev.services.embeddings,
-                                mode: m,
-                                provider_url: nextURL,
+                    <div className="flex flex-wrap items-center gap-2">
+                      {bootstrap.initialized && !indexBoundUnlocked ? (
+                        <button
+                          type="button"
+                          onClick={() => setIndexBoundModalOpen(true)}
+                          className="min-h-9 inline-flex items-center gap-1.5 rounded-lg border border-status-pending/40 bg-status-pending-soft px-3 text-xs font-medium text-status-pending hover:opacity-90"
+                        >
+                          <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Unlock Embedding Fields</span>
+                        </button>
+                      ) : null}
+                      <ModeToggle
+                        mode={intent.services.embeddings.mode}
+                        managedLabel="Local Ollama"
+                        externalLabel="Cloud / External API"
+                        disabled={bootstrap.initialized && !indexBoundUnlocked}
+                        onChange={(m) => {
+                          setIntent((prev) => {
+                            if (!prev) return prev
+                            if (
+                              prev.services.embeddings.mode === 'external' &&
+                              prev.services.embeddings.provider_url.trim() &&
+                              !prev.services.embeddings.provider_url.includes('11434')
+                            ) {
+                              savedExternalEmbedUrlRef.current =
+                                prev.services.embeddings.provider_url.trim()
+                            }
+                            if (prev.services.embeddings.api_key) {
+                              savedExternalEmbedKeyRef.current = prev.services.embeddings.api_key
+                            }
+                            const fallbackExternalUrl =
+                              savedExternalEmbedUrlRef.current ||
+                              (prev.services.llm.mode === 'external' &&
+                              !prev.services.llm.provider_url.includes('11434')
+                                ? prev.services.llm.provider_url.trim()
+                                : '')
+                            const nextURL =
+                              m === 'external'
+                                ? prev.services.embeddings.provider_url.includes('11434') ||
+                                  !prev.services.embeddings.provider_url.trim()
+                                  ? fallbackExternalUrl
+                                  : prev.services.embeddings.provider_url
+                                : 'http://ollama:11434/v1'
+                            const nextKey =
+                              m === 'external'
+                                ? prev.services.embeddings.api_key ||
+                                  savedExternalEmbedKeyRef.current
+                                : prev.services.embeddings.api_key
+                            return {
+                              ...prev,
+                              services: {
+                                ...prev.services,
+                                embeddings: {
+                                  ...prev.services.embeddings,
+                                  mode: m,
+                                  provider_url: nextURL,
+                                  api_key: nextKey,
+                                },
                               },
-                            },
-                          }
-                        })
-                      }}
-                    />
+                            }
+                          })
+                        }}
+                      />
+                    </div>
                   </div>
 
                   <div className="grid gap-4 sm:grid-cols-2">
@@ -1922,18 +2041,28 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                             type="text"
                             disabled={bootstrap.initialized && !indexBoundUnlocked}
                             value={intent.services.embeddings.provider_url}
-                            onChange={(e) =>
+                            placeholder={
+                              intent.services.llm.mode === 'external' &&
+                              intent.services.llm.provider_url.trim()
+                                ? intent.services.llm.provider_url.trim()
+                                : 'https://api.openai.com/v1'
+                            }
+                            onChange={(e) => {
+                              const val = e.target.value
+                              if (val.trim() && val.trim() !== 'http://ollama:11434/v1') {
+                                savedExternalEmbedUrlRef.current = val.trim()
+                              }
                               setIntent({
                                 ...intent,
                                 services: {
                                   ...intent.services,
                                   embeddings: {
                                     ...intent.services.embeddings,
-                                    provider_url: e.target.value,
+                                    provider_url: val,
                                   },
                                 },
                               })
-                            }
+                            }}
                             className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-xs text-ink-primary disabled:opacity-60"
                           />
                         </label>
@@ -2775,6 +2904,7 @@ interface ModeToggleProps {
   mode: BackendMode
   managedLabel?: string
   externalLabel?: string
+  disabled?: boolean
   onChange: (mode: BackendMode) => void
 }
 
@@ -2782,18 +2912,20 @@ function ModeToggle({
   mode,
   managedLabel = 'Auto-Managed',
   externalLabel = 'External',
+  disabled = false,
   onChange,
 }: ModeToggleProps) {
   return (
-    <div className="inline-flex rounded-lg bg-surface-sidebar p-1">
+    <div className={`inline-flex rounded-lg bg-surface-sidebar p-1 ${disabled ? 'opacity-60' : ''}`}>
       {(['managed', 'external'] as const).map((val) => {
         const active = mode === val
         return (
           <button
             key={val}
             type="button"
+            disabled={disabled}
             onClick={() => onChange(val)}
-            className={`min-h-9 rounded-md px-3 text-xs font-medium transition-colors ${
+            className={`min-h-9 rounded-md px-3 text-xs font-medium transition-colors disabled:cursor-not-allowed ${
               active
                 ? 'bg-surface-elevated text-accent shadow-[var(--shadow-elevated)]'
                 : 'text-ink-secondary hover:text-ink-primary'
