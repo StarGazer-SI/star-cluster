@@ -45,3 +45,13 @@ func TestCheckLocalStatusDetectsMissingWithoutPulling(t *testing.T) {
 		t.Fatalf("expected only qwen2.5vl:7b missing, got %+v", st.MissingModels)
 	}
 }
+
+func TestParseProcMeminfoGB(t *testing.T) {
+	sample := "MemTotal:       32864256 kB\nMemFree:        12345678 kB\n"
+	if got := ollama.ParseProcMeminfoGB(sample); got != 31 {
+		t.Fatalf("expected 31 GB from MemTotal, got %d", got)
+	}
+	if got := ollama.ParseProcMeminfoGB("invalid"); got != 0 {
+		t.Fatalf("expected 0 for invalid meminfo, got %d", got)
+	}
+}

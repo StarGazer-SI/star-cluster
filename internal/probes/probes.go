@@ -87,7 +87,7 @@ func RunAll(ctx context.Context, intent config.ClusterIntent) []Result {
 				Detail: fmt.Sprintf("Configured model %s (loads on container start)", intent.Services.Reranker.Model),
 			})
 		} else if strings.TrimSpace(intent.Services.Reranker.ProviderURL) != "" {
-			results = append(results, checkTCPURL("reranker", "Reranker ("+backend+")", intent.Services.Reranker.ProviderURL, "443"))
+			results = append(results, checkTCPURL("reranker", "Reranker ("+backend+")", resolveHostReachableURL(intent.Services.Reranker.ProviderURL), "443"))
 		} else {
 			results = append(results, Result{
 				ID:          "reranker",
@@ -180,9 +180,13 @@ func checkHTTPHealth(ctx context.Context, id, label, endpoint, secret, headerNam
 	return Result{ID: id, Label: label, Status: "ready", Detail: fmt.Sprintf("HTTP %d OK", resp.StatusCode)}
 }
 
+func resolveHostReachableURL(rawURL string) string {
+	return strings.ReplaceAll(strings.TrimSpace(rawURL), "host.docker.internal", "127.0.0.1")
+}
+
 // CheckVisionLLM executes the lightweight 1x1 PNG multimodal probe (ADR D15).
 func CheckVisionLLM(ctx context.Context, baseURL, apiKey, model string) Result {
-	endpoint := strings.TrimRight(baseURL, "/") + "/chat/completions"
+	endpoint := strings.TrimRight(resolveHostReachableURL(baseURL), "/") + "/chat/completions"
 	payload := map[string]any{
 		"model":       model,
 		"max_tokens":  16,
@@ -227,7 +231,7 @@ func CheckVisionLLM(ctx context.Context, baseURL, apiKey, model string) Result {
 
 // CheckEmbeddings verifies the embedding provider and inspects vector dimensionality.
 func CheckEmbeddings(ctx context.Context, baseURL, apiKey, model, expectedDim string, sendDims bool) Result {
-	endpoint := strings.TrimRight(baseURL, "/") + "/embeddings"
+	endpoint := strings.TrimRight(resolveHostReachableURL(baseURL), "/") + "/embeddings"
 	payload := map[string]any{"model": model, "input": "healthcheck"}
 	expectedDimInt := 0
 	if trimmed := strings.TrimSpace(expectedDim); trimmed != "" {

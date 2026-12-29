@@ -524,8 +524,12 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
               className="h-9 w-9 shrink-0 rounded-xl border border-border-subtle bg-surface-elevated object-cover"
             />
             <div>
-              <p className="font-serif text-lg font-medium leading-tight text-ink-primary">Rem</p>
-              <p className="font-mono text-xs text-ink-muted">Control · v{bootstrap.version}</p>
+              <p className="font-serif text-base font-medium leading-tight text-ink-primary">
+                Rem Agentic Workspace
+              </p>
+              <p className="font-mono text-[11px] text-ink-muted">
+                StarGazer-SI · v{bootstrap.version}
+              </p>
             </div>
           </div>
           <button
@@ -661,6 +665,74 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                 <span className="font-medium text-status-pending">Standalone UI Preview:</span>{' '}
                 Launch via <code className="font-mono text-xs">remctl ui</code> on your host to
                 apply live configuration changes, run probes, and deploy containers.
+              </div>
+            ) : null}
+
+            {bootstrap.initialized ? (
+              <div className="rounded-2xl border border-accent/25 bg-surface-elevated p-4 sm:p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-medium text-accent">
+                        {bootstrap.discovery?.upgrade_available
+                          ? `Upgrade Ready · v${bootstrap.discovery.installed_version} → v${bootstrap.discovery.target_version}`
+                          : `Existing Installation · v${bootstrap.discovery?.installed_version || bootstrap.version}`}
+                      </span>
+                      <span className="font-mono text-xs text-ink-muted">
+                        slot: api-{bootstrap.active_slot}
+                      </span>
+                    </div>
+                    <p className="text-xs text-ink-secondary">
+                      Your databases, uploaded files, client connections, and cached local models
+                      are preserved across redeployment. Superseded old images are cleaned up
+                      automatically after readiness checks pass.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSection('models')}
+                      className="min-h-9 rounded-lg border border-border-strong bg-surface-canvas px-3 text-xs font-medium text-ink-primary hover:bg-surface-subtle"
+                    >
+                      Review Models
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deploying}
+                      onClick={() => {
+                        setSection('deploy')
+                        void handleDeploy()
+                      }}
+                      className="min-h-9 rounded-lg bg-accent px-3 text-xs font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-50"
+                    >
+                      {bootstrap.discovery?.upgrade_available ? 'Deploy Update' : 'Redeploy'}
+                    </button>
+                  </div>
+                </div>
+                {(bootstrap.discovery?.preserved_volumes?.length ||
+                  bootstrap.discovery?.ollama_models?.length ||
+                  bootstrap.discovery?.cached_hf_models?.length) ? (
+                  <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-border-subtle pt-3">
+                    {bootstrap.discovery?.preserved_volumes?.map((vol) => (
+                      <span
+                        key={vol}
+                        className="rounded-md bg-status-ready-soft px-2 py-0.5 text-[11px] font-medium text-status-ready"
+                      >
+                        Preserved: {vol}
+                      </span>
+                    ))}
+                    {bootstrap.discovery?.ollama_models?.length ? (
+                      <span className="rounded-md bg-surface-sidebar px-2 py-0.5 font-mono text-[11px] text-ink-secondary">
+                        Ollama models: {bootstrap.discovery.ollama_models.length}
+                      </span>
+                    ) : null}
+                    {bootstrap.discovery?.cached_hf_models?.length ? (
+                      <span className="rounded-md bg-surface-sidebar px-2 py-0.5 font-mono text-[11px] text-ink-secondary">
+                        Cached ML models: {bootstrap.discovery.cached_hf_models.length}
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
             ) : null}
 
@@ -1456,6 +1528,147 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                   </span>
                 </div>
 
+                {/* Auto-detected local runtimes (Host Ollama, Local Reranker, Cached HF/Docling Models) */}
+                {bootstrap.discovery &&
+                (bootstrap.discovery.ollama_running ||
+                  bootstrap.discovery.reranker_running ||
+                  bootstrap.discovery.cached_hf_models.length > 0) ? (
+                  <div className="space-y-3 rounded-xl border border-status-ready/30 bg-status-ready-soft/60 p-4 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 font-medium text-ink-primary">
+                        <Sparkles className="h-4 w-4 text-status-ready" aria-hidden="true" />
+                        <span>Detected Local Models &amp; Runtimes on This Machine</span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {bootstrap.discovery.ollama_running && bootstrap.discovery.ollama_on_host ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIntent((prev) => {
+                                if (!prev) return prev
+                                return {
+                                  ...prev,
+                                  services: {
+                                    ...prev.services,
+                                    llm: {
+                                      ...prev.services.llm,
+                                      mode: 'external',
+                                      provider_url: 'http://host.docker.internal:11434/v1',
+                                      api_key: '',
+                                    },
+                                    embeddings: {
+                                      ...prev.services.embeddings,
+                                      mode: 'external',
+                                      provider_url: 'http://host.docker.internal:11434/v1',
+                                      api_key: '',
+                                    },
+                                  },
+                                }
+                              })
+                              setFeedback({
+                                tone: 'ready',
+                                text: 'Routed LLM & Embeddings to native host Ollama (http://host.docker.internal:11434/v1) for direct GPU acceleration.',
+                              })
+                            }}
+                            className="min-h-8 rounded-lg bg-accent px-3 text-xs font-medium text-accent-ink hover:bg-accent-hover"
+                          >
+                            Use Host Ollama (GPU)
+                          </button>
+                        ) : null}
+                        {bootstrap.discovery.reranker_running &&
+                        bootstrap.discovery.reranker_endpoint ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const endpoint = bootstrap.discovery?.reranker_endpoint ?? ''
+                              const backend = bootstrap.discovery?.reranker_backend ?? 'tei_http'
+                              setIntent((prev) => {
+                                if (!prev) return prev
+                                return {
+                                  ...prev,
+                                  services: {
+                                    ...prev.services,
+                                    reranker: {
+                                      ...prev.services.reranker,
+                                      enabled: true,
+                                      backend,
+                                      provider_url: endpoint,
+                                      api_key: '',
+                                    },
+                                  },
+                                }
+                              })
+                              setFeedback({
+                                tone: 'ready',
+                                text: `Enabled detected local reranker at ${endpoint}.`,
+                              })
+                            }}
+                            className="min-h-8 rounded-lg border border-border-strong bg-surface-elevated px-3 text-xs font-medium text-ink-primary hover:bg-surface-subtle"
+                          >
+                            Use Local Reranker
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    {bootstrap.discovery.ollama_running ? (
+                      <div className="space-y-1.5 text-ink-secondary">
+                        <p>
+                          <strong>
+                            {bootstrap.discovery.ollama_on_host
+                              ? 'Native Host Ollama'
+                              : 'Managed Docker Ollama'}
+                          </strong>{' '}
+                          is running on port 11434
+                          {bootstrap.discovery.ollama_models.length > 0
+                            ? ` with ${bootstrap.discovery.ollama_models.length} installed model(s):`
+                            : ' (no models pulled yet).'}
+                        </p>
+                        {bootstrap.discovery.ollama_models.length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            {bootstrap.discovery.ollama_models.map((m) => (
+                              <span
+                                key={m}
+                                className="rounded-md border border-border-subtle bg-surface-elevated px-2 py-0.5 font-mono text-[11px] text-ink-primary"
+                              >
+                                {m}
+                              </span>
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : null}
+
+                    {bootstrap.discovery.reranker_running ? (
+                      <p className="text-ink-secondary">
+                        <strong>Local Reranker</strong> detected at{' '}
+                        <code className="font-mono text-ink-primary">
+                          {bootstrap.discovery.reranker_endpoint}
+                        </code>
+                        .
+                      </p>
+                    ) : null}
+
+                    {bootstrap.discovery.cached_hf_models.length > 0 ? (
+                      <div className="space-y-1 text-ink-secondary">
+                        <p>
+                          <strong>Cached in persistent model volume</strong> (survives redeploys):
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {bootstrap.discovery.cached_hf_models.map((m) => (
+                            <span
+                              key={m}
+                              className="rounded-md border border-border-subtle bg-surface-elevated px-2 py-0.5 font-mono text-[11px] text-ink-primary"
+                            >
+                              {m}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+
                 {/* 1. Main Multimodal LLM */}
                 <div className="space-y-4 border-t border-border-subtle pt-5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -2016,9 +2229,56 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                             </label>
                           </>
                         ) : (
-                          <div className="sm:col-span-2 rounded-xl border border-status-pending/30 bg-status-pending-soft px-4 py-3 text-xs text-ink-primary">
-                            <strong>Note:</strong> Selecting <code className="font-mono">local_cross_encoder</code>{' '}
-                            will download the HuggingFace cross-encoder weights inside the container on first boot.
+                          <div className="sm:col-span-2 space-y-2.5 rounded-xl border border-status-pending/30 bg-status-pending-soft px-4 py-3 text-xs text-ink-primary">
+                            <p>
+                              {bootstrap.discovery?.cached_hf_models?.some(
+                                (m) =>
+                                  m.toLowerCase() ===
+                                  intent.services.reranker.model.trim().toLowerCase(),
+                              ) ? (
+                                <>
+                                  <strong className="text-status-ready">Already cached:</strong>{' '}
+                                  <code className="font-mono">{intent.services.reranker.model}</code>{' '}
+                                  is stored in <code className="font-mono">rem_model_cache</code> and
+                                  will be reused immediately.
+                                </>
+                              ) : (
+                                <>
+                                  <strong>Persistent local cache:</strong> Selecting{' '}
+                                  <code className="font-mono">local_cross_encoder</code> downloads
+                                  the HuggingFace weights once into{' '}
+                                  <code className="font-mono">rem_model_cache</code> so they survive
+                                  all future redeploys.
+                                </>
+                              )}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-ink-secondary">Recommended CPU models:</span>
+                              {[
+                                'cross-encoder/ms-marco-MiniLM-L-6-v2',
+                                'BAAI/bge-reranker-base',
+                              ].map((preset) => (
+                                <button
+                                  key={preset}
+                                  type="button"
+                                  onClick={() =>
+                                    setIntent({
+                                      ...intent,
+                                      services: {
+                                        ...intent.services,
+                                        reranker: {
+                                          ...intent.services.reranker,
+                                          model: preset,
+                                        },
+                                      },
+                                    })
+                                  }
+                                  className="rounded-md border border-border-strong bg-surface-elevated px-2 py-1 font-mono text-[11px] text-ink-primary hover:bg-surface-subtle"
+                                >
+                                  {preset}
+                                </button>
+                              ))}
+                            </div>
                           </div>
                         )}
                       </div>
@@ -2027,7 +2287,9 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                 </div>
 
                 {intent.services.llm.mode === 'managed' ||
-                intent.services.embeddings.mode === 'managed' ? (
+                intent.services.embeddings.mode === 'managed' ||
+                intent.services.llm.provider_url.includes('11434') ||
+                intent.services.embeddings.provider_url.includes('11434') ? (
                   <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-4">
                     <p className="text-sm text-ink-secondary">
                       Check whether these models are already present in Ollama before deploying.

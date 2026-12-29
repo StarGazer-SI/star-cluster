@@ -74,27 +74,43 @@ jobs:
 
   macos-pkg:
     needs: release
-    runs-on: macos-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: macos-14
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: web-setup/package-lock.json
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.24"
-      - name: Build Setup Web UI, remctl & macOS .pkg
-        run: |
-          (cd web-setup && npm ci && npm run build)
-          VER="${GITHUB_REF_NAME#v}"
-          mkdir -p pkgroot/usr/local/bin
-          GOOS=darwin GOARCH=arm64 go build -ldflags="-s -w" -o pkgroot/usr/local/bin/remctl ./cmd/remctl
-          chmod +x pkgroot/usr/local/bin/remctl
-          pkgbuild --root pkgroot --identifier com.stargazer.remctl --version "${VER:-0.1.0}" --install-location / "Rem-Setup-${VER:-0.1.0}-arm64.pkg"
-      - name: Upload macOS .pkg to Release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Download pre-built darwin/arm64 binary & build macOS .pkg
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${{ github.ref_name }}" Rem-Setup-*.pkg --clobber
+        run: |
+          set -euo pipefail
+          VER="${GITHUB_REF_NAME#v}"
+          PKG_VER="${VER%%-*}"
+          if ! [[ "$PKG_VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            PKG_VER="0.1.0"
+          fi
+
+          mkdir -p /tmp/remctl-extract pkgroot/usr/local/bin
+          gh release download "${GITHUB_REF_NAME}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --pattern "remctl_darwin_arm64.tar.gz" \
+            --dir /tmp/remctl-extract
+          tar -xzf /tmp/remctl-extract/remctl_darwin_arm64.tar.gz -C /tmp/remctl-extract
+          BIN_PATH=$(find /tmp/remctl-extract -type f -name remctl | head -n 1)
+          if [ -z "$BIN_PATH" ]; then
+            echo "ERROR: remctl binary not found in remctl_darwin_arm64.tar.gz" >&2
+            exit 1
+          fi
+          cp "$BIN_PATH" pkgroot/usr/local/bin/remctl
+          chmod +x pkgroot/usr/local/bin/remctl
+
+          pkgbuild \
+            --root pkgroot \
+            --identifier com.stargazer.remctl \
+            --version "${PKG_VER}" \
+            --install-location / \
+            "Rem-Setup-${VER:-0.1.0}-arm64.pkg"
+
+      - name: Upload macOS .pkg to Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ github.ref_name }}" Rem-Setup-*.pkg --repo "${{ github.repository }}" --clobber

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"os/exec"
 	"runtime"
 	"strconv"
@@ -105,8 +106,33 @@ func detectNvidiaGPU() (string, int) {
 	return strings.TrimSpace(parts[0]), mb / 1024
 }
 
+// ParseProcMeminfoGB extracts total system RAM in GiB from Linux /proc/meminfo text.
+func ParseProcMeminfoGB(content string) int {
+	for _, line := range strings.Split(content, "\n") {
+		if strings.HasPrefix(line, "MemTotal:") {
+			fields := strings.Fields(line)
+			if len(fields) >= 2 {
+				if kb, err := strconv.ParseInt(fields[1], 10, 64); err == nil && kb > 0 {
+					gb := int(kb / (1024 * 1024))
+					if gb < 1 {
+						return 1
+					}
+					return gb
+				}
+			}
+		}
+	}
+	return 0
+}
+
 func detectRAMGB() int {
 	switch runtime.GOOS {
+	case "linux":
+		if data, err := os.ReadFile("/proc/meminfo"); err == nil {
+			if gb := ParseProcMeminfoGB(string(data)); gb > 0 {
+				return gb
+			}
+		}
 	case "darwin":
 		out, err := exec.Command("sysctl", "-n", "hw.memsize").Output()
 		if err == nil {
@@ -128,7 +154,7 @@ func detectRAMGB() int {
 // ListInstalledModels queries Ollama /api/tags (read-only; never downloads anything).
 func ListInstalledModels(ctx context.Context, ollamaBaseURL string) ([]string, error) {
 	endpoint := strings.TrimRight(strings.TrimSuffix(strings.TrimRight(ollamaBaseURL, "/"), "/v1"), "/") + "/api/tags"
-	client := &http.Client{Timeout: 5 * time.Second}
+	client := &http.Client{Timeout: 2 * time.Second}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, err
@@ -154,6 +180,46 @@ func ListInstalledModels(ctx context.Context, ollamaBaseURL string) ([]string, e
 		names = append(names, m.Name)
 	}
 	return names, nil
+}
+
+// LocalRerankerProbe describes a locally running HTTP reranker service (e.g. HuggingFace TEI / Infinity).
+type LocalRerankerProbe struct {
+	Running  bool   `json:"running"`
+	Endpoint string `json:"endpoint,omitempty"`
+	Backend  string `json:"backend,omitempty"`
+}
+
+// DetectLocalReranker probes common local TEI / Infinity reranker ports (fast, read-only).
+func DetectLocalReranker(ctx context.Context) LocalRerankerProbe {
+	candidates := []struct {
+		probeURL    string
+		endpointURL string
+		backend     string
+	}{
+		{"http://127.0.0.1:8081/health", "http://host.docker.internal:8081/rerank", "tei_http"},
+		{"http://127.0.0.1:8090/health", "http://host.docker.internal:8090/rerank", "tei_http"},
+		{"http://127.0.0.1:7997/health", "http://host.docker.internal:7997/rerank", "tei_http"},
+	}
+	client := &http.Client{Timeout: 700 * time.Millisecond}
+	for _, c := range candidates {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.probeURL, nil)
+		if err != nil {
+			continue
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			continue
+		}
+		resp.Body.Close()
+		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+			return LocalRerankerProbe{
+				Running:  true,
+				Endpoint: c.endpointURL,
+				Backend:  c.backend,
+			}
+		}
+	}
+	return LocalRerankerProbe{}
 }
 
 // CheckLocalStatus inspects installed Ollama models and lists missing models WITHOUT downloading them.

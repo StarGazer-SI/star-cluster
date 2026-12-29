@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package
-    Name="Rem (Star Cluster)"
+    Name="Rem (StarGazer-SI)"
     Manufacturer="StarGazer-SI"
     Version="$(var.ProductVersion)"
     UpgradeCode="9F2E6B80-4D3E-4F12-A84B-5C1D2E9077A1"

@@ -145,6 +145,17 @@ const DEMO_BOOTSTRAP: OpsBootstrapResponse = {
     recommended_embed_dim: 768,
   },
   snapshots: [],
+  discovery: {
+    ollama_running: false,
+    ollama_on_host: false,
+    ollama_models: [],
+    reranker_running: false,
+    preserved_volumes: [],
+    cached_hf_models: [],
+    installed_version: '',
+    target_version: '0.1.0',
+    upgrade_available: false,
+  },
 }
 
 async function opsFetch<T>(path: string, init?: RequestInit): Promise<T> {

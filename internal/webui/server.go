@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/StarGazer-SI/star-cluster/internal/config"
+	"github.com/StarGazer-SI/star-cluster/internal/docker"
 	"github.com/StarGazer-SI/star-cluster/internal/manifest"
 	"github.com/StarGazer-SI/star-cluster/internal/ollama"
 	"github.com/StarGazer-SI/star-cluster/internal/probes"
@@ -138,6 +139,7 @@ func (s *Server) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 	if slot == "" {
 		slot = "none"
 	}
+	discovery := s.collectLocalDiscovery(r.Context(), st, slot)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"version":     version.Version,
 		"rem_home":    s.RemHome,
@@ -147,7 +149,75 @@ func (s *Server) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 		"manifest":    s.Manifest,
 		"hardware":    ollama.DetectHardware(),
 		"snapshots":   snaps,
+		"discovery":   discovery,
 	})
+}
+
+type LocalDiscovery struct {
+	OllamaRunning    bool     `json:"ollama_running"`
+	OllamaOnHost     bool     `json:"ollama_on_host"`
+	OllamaModels     []string `json:"ollama_models"`
+	RerankerRunning  bool     `json:"reranker_running"`
+	RerankerEndpoint string   `json:"reranker_endpoint,omitempty"`
+	RerankerBackend  string   `json:"reranker_backend,omitempty"`
+	PreservedVolumes []string `json:"preserved_volumes"`
+	CachedHFModels   []string `json:"cached_hf_models"`
+	InstalledVersion string   `json:"installed_version"`
+	TargetVersion    string   `json:"target_version"`
+	UpgradeAvailable bool     `json:"upgrade_available"`
+}
+
+func (s *Server) collectLocalDiscovery(ctx context.Context, st config.HostState, activeSlot string) LocalDiscovery {
+	dCtx, cancel := context.WithTimeout(ctx, 2500*time.Millisecond)
+	defer cancel()
+
+	disc := LocalDiscovery{
+		OllamaModels:     []string{},
+		PreservedVolumes: []string{},
+		CachedHFModels:   []string{},
+		InstalledVersion: st.ReleaseVersion,
+		TargetVersion:    s.Lockfile.ReleaseVersion,
+		UpgradeAvailable: st.Initialized && st.ReleaseVersion != "" && s.Lockfile.ReleaseVersion != "" && st.ReleaseVersion != s.Lockfile.ReleaseVersion,
+	}
+
+	var wg sync.WaitGroup
+	wg.Add(4)
+
+	go func() {
+		defer wg.Done()
+		if models, err := ollama.ListInstalledModels(dCtx, "http://127.0.0.1:11434"); err == nil {
+			disc.OllamaRunning = true
+			if models != nil {
+				disc.OllamaModels = models
+			}
+			disc.OllamaOnHost = !docker.IsContainerRunning(dCtx, "rem-cluster-ollama")
+		}
+	}()
+
+	go func() {
+		defer wg.Done()
+		rp := ollama.DetectLocalReranker(dCtx)
+		disc.RerankerRunning = rp.Running
+		disc.RerankerEndpoint = rp.Endpoint
+		disc.RerankerBackend = rp.Backend
+	}()
+
+	go func() {
+		defer wg.Done()
+		if vols := docker.ListPreservedVolumes(dCtx); vols != nil {
+			disc.PreservedVolumes = vols
+		}
+	}()
+
+	go func() {
+		defer wg.Done()
+		if cached := docker.ListCachedHFModels(dCtx, activeSlot); cached != nil {
+			disc.CachedHFModels = cached
+		}
+	}()
+
+	wg.Wait()
+	return disc
 }
 
 func (s *Server) handleSaveConfig(w http.ResponseWriter, r *http.Request) {
@@ -197,10 +267,21 @@ func (s *Server) handleCheckModels(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	baseURL := req.Intent.Services.LLM.ProviderURL
-	if strings.Contains(baseURL, "ollama:11434") {
+	if req.Intent.Services.LLM.Mode != config.ModeManaged && req.Intent.Services.Embeddings.Mode == config.ModeManaged {
+		baseURL = req.Intent.Services.Embeddings.ProviderURL
+	}
+	if strings.Contains(baseURL, "ollama:11434") || strings.Contains(baseURL, "host.docker.internal:11434") || strings.TrimSpace(baseURL) == "" {
 		baseURL = "http://127.0.0.1:11434/v1"
 	}
-	status := ollama.CheckLocalStatus(r.Context(), baseURL, req.Intent.Services.LLM.MainModel, req.Intent.Services.Embeddings.Model)
+	mainModel := ""
+	if req.Intent.Services.LLM.Mode == config.ModeManaged || strings.Contains(req.Intent.Services.LLM.ProviderURL, "11434") {
+		mainModel = req.Intent.Services.LLM.MainModel
+	}
+	embedModel := ""
+	if req.Intent.Services.Embeddings.Mode == config.ModeManaged || strings.Contains(req.Intent.Services.Embeddings.ProviderURL, "11434") {
+		embedModel = req.Intent.Services.Embeddings.Model
+	}
+	status := ollama.CheckLocalStatus(r.Context(), baseURL, mainModel, embedModel)
 	writeJSON(w, http.StatusOK, status)
 }
 

@@ -159,10 +159,10 @@ export function DownloadPage({ onOpenSetup }: DownloadPageProps) {
             />
             <div>
               <p className="font-mono text-xs font-medium tracking-wide text-accent uppercase">
-                Rem · Release {release.tag}
+                Rem (StarGazer-SI) · Release {release.tag}
               </p>
               <h1 className="mt-1 font-serif text-3xl font-medium tracking-tight text-ink-primary">
-                Install Rem
+                Install Rem Agentic Workspace
               </h1>
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-secondary">
                 Download the guided installer for your system. It checks Docker readiness, installs the

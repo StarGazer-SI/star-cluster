@@ -52,8 +52,9 @@ Set **Primary Domain** in the Setup Wizard (`remctl init --web` / `remctl ui`) o
 
 ## Upgrading Without Data Loss
 
-Running `remctl deploy` (in online mode without `--build`) automatically pulls updated `rem`, `rem-web`, and `caddy` images, runs non-destructive Alembic migrations, and swaps slots with zero data loss:
+Running `remctl deploy` (in online mode without `--build`) automatically pulls updated `rem`, `rem-web`, and `caddy` images, runs non-destructive Alembic migrations, swaps slots with zero data loss, and automatically drops superseded old `rem` / `rem-web` images after `/ready` passes:
 - All database, vector, file, and cache data live in persistent Docker volumes (`rem_postgres_data`, `rem_qdrant_data`, `rem_minio_data`, `rem_redis_data`, `rem_duckdb_data`).
+- Downloaded local models survive every redeploy: Ollama VLM/Embedder weights persist in `rem_ollama_data`, and runtime ML caches (Docling PDF/OCR, `local_cross_encoder` reranker, Hugging Face semantic models, FastEmbed BM25, and Tiktoken) persist in `rem_model_cache` (`/app/.cache`).
 - All client connections, API keys, and Tier 0 settings live on the host (`%LOCALAPPDATA%\rem\` on Windows, `/opt/rem` or `~/.rem` on Linux/macOS) and are reused automatically.
 - Data volumes are only deleted if you explicitly run `remctl down --volumes`.
 

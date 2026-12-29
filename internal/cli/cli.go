@@ -159,7 +159,7 @@ func cmdInit(ctx context.Context, remHome string, m *manifest.Manifest, lock con
 	intent.OfflineMode = *offline
 	intent.Autostart = !*noAutostart
 
-	fmt.Println("Rem — Interactive Setup Wizard (Star Cluster)")
+	fmt.Println("Rem Agentic Workspace — Interactive Setup Wizard (StarGazer-SI)")
 	fmt.Printf("State directory: %s\n\n", remHome)
 
 	intent.Domain = promptDefault(reader, "Primary domain ('localhost', LAN IP e.g. 192.168.1.50, or public domain e.g. rem.example.com)", "localhost")
@@ -371,9 +371,19 @@ func cmdDeploy(ctx context.Context, remHome string, m *manifest.Manifest, lock c
 	}
 
 	// Hard Rule (O6): Check missing local Ollama models & ALWAYS ask before downloading!
-	if intent.Services.LLM.Mode == config.ModeManaged {
+	llmManaged := intent.Services.LLM.Mode == config.ModeManaged
+	embManaged := intent.Services.Embeddings.Mode == config.ModeManaged
+	if llmManaged || embManaged {
 		checkURL := "http://127.0.0.1:11434"
-		st := ollama.CheckLocalStatus(ctx, checkURL, intent.Services.LLM.MainModel, intent.Services.Embeddings.Model)
+		mainModel := ""
+		if llmManaged {
+			mainModel = intent.Services.LLM.MainModel
+		}
+		embedModel := ""
+		if embManaged {
+			embedModel = intent.Services.Embeddings.Model
+		}
+		st := ollama.CheckLocalStatus(ctx, checkURL, mainModel, embedModel)
 		if st.OllamaReachable && len(st.MissingModels) > 0 {
 			names := make([]string, 0, len(st.MissingModels))
 			fmt.Println("Missing local Ollama models detected:")
@@ -677,7 +687,7 @@ func promptChoice(r *bufio.Reader, label, def string) string {
 }
 
 func printUsage() {
-	fmt.Print(`remctl — Rem Star Cluster Orchestrator
+	fmt.Print(`remctl — Rem Agentic Workspace Orchestrator (StarGazer-SI)
 
 Usage:
   remctl [--dir <path>] <command> [flags]

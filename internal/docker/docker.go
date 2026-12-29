@@ -246,3 +246,103 @@ asyncio.run(run())
 		"seed", "-c", pyScript,
 	)
 }
+
+// InspectImageID returns the local Docker image ID (sha256:...) for imageRef, or "" if not present.
+func InspectImageID(ctx context.Context, imageRef string) string {
+	ref := strings.TrimSpace(imageRef)
+	if ref == "" {
+		return ""
+	}
+	out, err := exec.CommandContext(ctx, "docker", "image", "inspect", "--format", "{{.Id}}", ref).Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// RemoveImage deletes an unused local Docker image by ID or ref (best-effort cleanup).
+func RemoveImage(ctx context.Context, imageID string) error {
+	id := strings.TrimSpace(imageID)
+	if id == "" {
+		return nil
+	}
+	return exec.CommandContext(ctx, "docker", "image", "rm", id).Run()
+}
+
+// IsContainerRunning reports whether any running Docker container name contains substr.
+func IsContainerRunning(ctx context.Context, nameSubstr string) bool {
+	out, err := exec.CommandContext(ctx, "docker", "ps", "--filter", "name="+nameSubstr, "--format", "{{.Names}}").Output()
+	if err != nil {
+		return false
+	}
+	return strings.TrimSpace(string(out)) != ""
+}
+
+// ListPreservedVolumes returns friendly labels for existing rem-cluster persistent Docker volumes.
+func ListPreservedVolumes(ctx context.Context) []string {
+	out, err := exec.CommandContext(ctx, "docker", "volume", "ls", "--format", "{{.Name}}").Output()
+	if err != nil {
+		return nil
+	}
+	known := []struct {
+		suffix string
+		label  string
+	}{
+		{"rem_postgres_data", "PostgreSQL"},
+		{"rem_qdrant_data", "Qdrant"},
+		{"rem_minio_data", "MinIO (S3)"},
+		{"rem_redis_data", "Redis"},
+		{"rem_duckdb_data", "DuckDB"},
+		{"rem_model_cache", "Model Cache"},
+		{"rem_ollama_data", "Ollama Models"},
+	}
+	rawLines := strings.Split(string(out), "\n")
+	var found []string
+	for _, item := range known {
+		for _, line := range rawLines {
+			name := strings.TrimSpace(line)
+			if name == item.suffix || strings.HasSuffix(name, "_"+item.suffix) {
+				found = append(found, item.label)
+				break
+			}
+		}
+	}
+	return found
+}
+
+// ParseHFModelDirs converts Hugging Face hub cache directory names (`models--org--repo`) into `org/repo` IDs.
+func ParseHFModelDirs(rawOutput string) []string {
+	seen := make(map[string]struct{})
+	var models []string
+	for _, line := range strings.Split(rawOutput, "\n") {
+		base := strings.TrimSpace(filepath.Base(strings.TrimSpace(line)))
+		if !strings.HasPrefix(base, "models--") {
+			continue
+		}
+		trimmed := strings.TrimPrefix(base, "models--")
+		modelID := strings.Replace(trimmed, "--", "/", 1)
+		if modelID == "" {
+			continue
+		}
+		if _, dup := seen[modelID]; dup {
+			continue
+		}
+		seen[modelID] = struct{}{}
+		models = append(models, modelID)
+	}
+	return models
+}
+
+// ListCachedHFModels inspects the active API container's /app/.cache/huggingface/hub directory (fast, read-only).
+func ListCachedHFModels(ctx context.Context, activeSlot string) []string {
+	slot := strings.TrimSpace(activeSlot)
+	if slot != "blue" && slot != "green" {
+		return nil
+	}
+	container := fmt.Sprintf("rem-cluster-api-%s-1", slot)
+	out, err := exec.CommandContext(ctx, "docker", "exec", container, "sh", "-c", "ls -1 /app/.cache/huggingface/hub 2>/dev/null || true").Output()
+	if err != nil {
+		return nil
+	}
+	return ParseHFModelDirs(string(out))
+}

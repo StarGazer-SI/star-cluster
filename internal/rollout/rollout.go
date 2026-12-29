@@ -45,6 +45,33 @@ func ShouldPullImages(buildLocal bool, offlineMode bool) bool {
 	return !buildLocal && !offlineMode
 }
 
+// SupersededImageIDs returns deduplicated image IDs from prevIDs that are no longer
+// referenced by currentIDs, safe to delete after a successful rollout swap.
+func SupersededImageIDs(prevIDs, currentIDs []string) []string {
+	active := make(map[string]struct{}, len(currentIDs))
+	for _, id := range currentIDs {
+		if id != "" {
+			active[id] = struct{}{}
+		}
+	}
+	seen := make(map[string]struct{}, len(prevIDs))
+	var stale []string
+	for _, id := range prevIDs {
+		if id == "" {
+			continue
+		}
+		if _, stillUsed := active[id]; stillUsed {
+			continue
+		}
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		stale = append(stale, id)
+	}
+	return stale
+}
+
 type Options struct {
 	RemHome         string
 	Intent          config.ClusterIntent
@@ -124,6 +151,25 @@ func Execute(ctx context.Context, opts Options) error {
 		if err := runner.RunCompose(ctx, infraProfiles, nil, upArgs...); err != nil {
 			return fmt.Errorf("start managed infra: %w", err)
 		}
+	}
+
+	// Record currently cached app image IDs before build/pull so we can drop superseded versions after /ready passes
+	serverImageRef := envMap["REM_SERVER_IMAGE"]
+	webImageRef := envMap["REM_WEB_IMAGE"]
+	if opts.BuildLocal {
+		serverImageRef = "rem-server:local"
+		webImageRef = "rem-web:local"
+	}
+	prevImageIDs := []string{
+		docker.InspectImageID(ctx, serverImageRef),
+		docker.InspectImageID(ctx, webImageRef),
+	}
+	if state.ReleaseVersion != "" && state.ReleaseVersion != opts.Lockfile.ReleaseVersion && !opts.BuildLocal {
+		prevImageIDs = append(prevImageIDs,
+			docker.InspectImageID(ctx, "ghcr.io/stargazer-si/rem:"+state.ReleaseVersion),
+			docker.InspectImageID(ctx, "ghcr.io/stargazer-si/rem:"+state.ReleaseVersion+"-offline"),
+			docker.InspectImageID(ctx, "ghcr.io/stargazer-si/rem-web:"+state.ReleaseVersion),
+		)
 	}
 
 	// 2. Build local images when --build is enabled, or pull fresh registry images in online mode
@@ -223,6 +269,23 @@ func Execute(ctx context.Context, opts Options) error {
 		oldProfiles := append(append([]string{}, infraProfiles...), "slot-"+currentSlot)
 		_ = runner.RunCompose(ctx, oldProfiles, nil, "stop", "-t", "30", "api-"+currentSlot)
 		_ = runner.RunCompose(ctx, oldProfiles, nil, "rm", "-f", "api-"+currentSlot)
+	}
+
+	// Drop superseded old app images after the new slot is live and old containers are removed
+	currentImageIDs := []string{
+		docker.InspectImageID(ctx, serverImageRef),
+		docker.InspectImageID(ctx, webImageRef),
+	}
+	for _, staleID := range SupersededImageIDs(prevImageIDs, currentImageIDs) {
+		shortID := staleID
+		if len(shortID) > 19 {
+			shortID = shortID[:19]
+		}
+		if err := docker.RemoveImage(ctx, staleID); err != nil {
+			logf("[cleanup] Skipping old image %s (still referenced or in use)", shortID)
+		} else {
+			logf("[cleanup] Dropped superseded image %s", shortID)
+		}
 	}
 
 	// Persist updated HostState (reboot-safe active slot marker!)

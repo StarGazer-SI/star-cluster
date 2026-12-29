@@ -134,6 +134,20 @@ export interface SnapshotSummary {
   active_slot: 'blue' | 'green'
 }
 
+export interface LocalDiscovery {
+  ollama_running: boolean
+  ollama_on_host: boolean
+  ollama_models: string[]
+  reranker_running: boolean
+  reranker_endpoint?: string
+  reranker_backend?: RerankerBackend
+  preserved_volumes: string[]
+  cached_hf_models: string[]
+  installed_version: string
+  target_version: string
+  upgrade_available: boolean
+}
+
 export interface OpsBootstrapResponse {
   version: string
   rem_home: string
@@ -143,4 +157,5 @@ export interface OpsBootstrapResponse {
   manifest: ConfigManifest
   hardware: HardwareProfile
   snapshots: SnapshotSummary[]
+  discovery?: LocalDiscovery
 }

@@ -1,10 +1,10 @@
 {
-  "release_version": "0.1.0",
+  "release_version": "0.1.0-temp",
   "manifest_schema_version": "1.0.0",
-  "released_at": "2026-12-23T00:00:00Z",
+  "released_at": "2026-12-29T00:00:00Z",
   "images": {
-    "rem_slim": "ghcr.io/stargazer-si/rem:0.1.0",
-    "rem_offline": "ghcr.io/stargazer-si/rem:0.1.0-offline",
+    "rem_slim": "ghcr.io/stargazer-si/rem:0.1.0-temp",
+    "rem_offline": "ghcr.io/stargazer-si/rem:0.1.0-temp-offline",
     "rem_web": "ghcr.io/stargazer-si/rem-web:0.1.0",
     "caddy": "caddy:2.9-alpine",
     "postgres": "postgres:16-alpine",

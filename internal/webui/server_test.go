@@ -50,3 +50,25 @@ func TestOpsModelPullRequiresExplicitConfirmation(t *testing.T) {
 		t.Fatalf("expected 400 Bad Request when confirmed=false, got %d", rec.Code)
 	}
 }
+
+func TestBootstrapReturnsDiscoveryAndUpgradeMetadata(t *testing.T) {
+	srv := newTestServer(t)
+	_ = config.SaveState(srv.RemHome, config.HostState{
+		Initialized:    true,
+		ReleaseVersion: "0.0.9",
+		ActiveSlot:     "blue",
+	})
+	req := httptest.NewRequest(http.MethodGet, "/api/ops/bootstrap", nil)
+	req.Header.Set("Authorization", "Bearer "+srv.Token)
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK, got %d", rec.Code)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{`"discovery"`, `"installed_version":"0.0.9"`, `"target_version":"0.1.0"`, `"upgrade_available":true`} {
+		if !bytes.Contains([]byte(body), []byte(want)) {
+			t.Fatalf("expected bootstrap response to contain %s, got:\n%s", want, body)
+		}
+	}
+}
