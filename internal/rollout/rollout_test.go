@@ -35,3 +35,18 @@ func TestNextSlotAlternatesBlueAndGreen(t *testing.T) {
 		t.Fatal("green should advance to blue")
 	}
 }
+
+func TestShouldPullImages(t *testing.T) {
+	if !rollout.ShouldPullImages(false, false) {
+		t.Fatal("expected online non-build deploy to pull remote images")
+	}
+	if rollout.ShouldPullImages(true, false) {
+		t.Fatal("expected --build deploy to skip remote image pull")
+	}
+	if rollout.ShouldPullImages(false, true) {
+		t.Fatal("expected offline_mode deploy to skip remote image pull")
+	}
+	if rollout.ShouldPullImages(true, true) {
+		t.Fatal("expected offline --build deploy to skip remote image pull")
+	}
+}

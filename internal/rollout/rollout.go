@@ -39,6 +39,12 @@ func NextSlot(current string) string {
 	return "blue"
 }
 
+// ShouldPullImages returns true when deploy should pull remote registry images
+// before running migrations and booting the candidate slot.
+func ShouldPullImages(buildLocal bool, offlineMode bool) bool {
+	return !buildLocal && !offlineMode
+}
+
 type Options struct {
 	RemHome         string
 	Intent          config.ClusterIntent
@@ -120,11 +126,16 @@ func Execute(ctx context.Context, opts Options) error {
 		}
 	}
 
-	// 2. Build local images when --build is enabled
+	// 2. Build local images when --build is enabled, or pull fresh registry images in online mode
 	if opts.BuildLocal {
 		logf("[build] Building local rem and rem-web images...")
-		if err := runner.RunCompose(ctx, append(infraProfiles, "slot-blue"), nil, "build", "web", "api-blue"); err != nil {
+		if err := runner.RunCompose(ctx, append(append([]string{}, infraProfiles...), "slot-blue"), nil, "build", "web", "api-blue"); err != nil {
 			return fmt.Errorf("local build failed: %w", err)
+		}
+	} else if ShouldPullImages(opts.BuildLocal, opts.Intent.OfflineMode) {
+		logf("[pull] Pulling latest configured images (web, caddy, api)...")
+		if err := runner.RunCompose(ctx, append(append([]string{}, infraProfiles...), "slot-blue"), nil, "pull", "web", "caddy", "api-blue"); err != nil {
+			return fmt.Errorf("pull remote images failed: %w", err)
 		}
 	}
 
