@@ -2,9 +2,14 @@ package config_test
 
 import (
 	"encoding/base64"
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"testing"
 
+	starcluster "github.com/StarGazer-SI/star-cluster"
 	"github.com/StarGazer-SI/star-cluster/internal/config"
+	"github.com/StarGazer-SI/star-cluster/internal/manifest"
 )
 
 func TestGenerateSecretsProducesValidFernetKey(t *testing.T) {
@@ -116,5 +121,92 @@ func TestLANAndLocalhostHTTPClassificationAndEnv(t *testing.T) {
 	}
 	if env["REM_MINIO_BIND"] != "127.0.0.1" {
 		t.Fatalf("expected MinIO bind to stay private on 127.0.0.1, got %s", env["REM_MINIO_BIND"])
+	}
+}
+
+func TestMemorySeedConfigValidationRenderAndSnapshot(t *testing.T) {
+	intent := config.DefaultIntent()
+	intent.Memory.CompactionTokenThreshold = 5500
+	intent.Memory.DefaultMaxBriefTokens = 1800
+	intent.Memory.GlobalMemoryTokenBudget = 500
+	intent.Memory.FolderMemoryTokenBudget = 750
+
+	if err := config.ValidateMemoryConfig(intent.Memory); err != nil {
+		t.Fatalf("expected valid memory config, got %v", err)
+	}
+
+	// Cross-field hysteresis invariant must reject active_sticky_threshold <= return_topic_threshold
+	bad := intent.Memory
+	bad.ActiveStickyThreshold = 0.70
+	bad.ReturnTopicThreshold = 0.72
+	if err := config.ValidateMemoryConfig(bad); err == nil {
+		t.Fatal("expected ValidateMemoryConfig to reject active_sticky_threshold <= return_topic_threshold")
+	}
+
+	rawSeed, err := config.RenderSystemConfigSeed(intent)
+	if err != nil {
+		t.Fatalf("RenderSystemConfigSeed: %v", err)
+	}
+	var parsed map[string]any
+	if err := json.Unmarshal(rawSeed, &parsed); err != nil {
+		t.Fatalf("unmarshal seed JSON: %v", err)
+	}
+	sections := parsed["sections"].(map[string]any)
+	mem := sections["memory.config"].(map[string]any)
+	if int(mem["compaction_token_threshold"].(float64)) != 5500 {
+		t.Fatalf("expected compaction_token_threshold=5500, got %v", mem["compaction_token_threshold"])
+	}
+	if int(mem["global_memory_token_budget"].(float64)) != 500 {
+		t.Fatalf("expected global_memory_token_budget=500, got %v", mem["global_memory_token_budget"])
+	}
+	if int(mem["folder_memory_token_budget"].(float64)) != 750 {
+		t.Fatalf("expected folder_memory_token_budget=750, got %v", mem["folder_memory_token_budget"])
+	}
+
+	// Rendered env must point SYSTEM_CONFIG_SEED_PATH at mounted config dir and pass Tier 0 manifest validation
+	sec, _ := config.GenerateSecrets()
+	lock := config.Lockfile{ReleaseVersion: "0.1.0", Images: map[string]string{}}
+	remHome := t.TempDir()
+	env := config.RenderEnvMap(intent, sec, lock, remHome)
+	if env["SYSTEM_CONFIG_SEED_PATH"] != "/etc/rem/config/system-config.seed.json" {
+		t.Fatalf("unexpected SYSTEM_CONFIG_SEED_PATH: %s", env["SYSTEM_CONFIG_SEED_PATH"])
+	}
+	mBytes, err := starcluster.EmbeddedAssets.ReadFile("releases/tier0-manifest.json")
+	if err != nil {
+		t.Fatalf("read manifest: %v", err)
+	}
+	m, err := manifest.Parse(mBytes)
+	if err != nil {
+		t.Fatalf("parse manifest: %v", err)
+	}
+	if errs := m.ValidateEnvMap(env, true); len(errs) > 0 {
+		t.Fatalf("expected RenderEnvMap with memory seed path to pass Tier 0 validation, got %v", errs)
+	}
+
+	// Snapshot & restore roundtrip must preserve config/system-config.seed.json
+	if err := config.EnsureHomeLayout(remHome); err != nil {
+		t.Fatalf("EnsureHomeLayout: %v", err)
+	}
+	if err := config.WriteSystemConfigSeed(remHome, intent); err != nil {
+		t.Fatalf("WriteSystemConfigSeed: %v", err)
+	}
+	snapID, err := config.CreateSnapshot(remHome, config.HostState{ReleaseVersion: "0.1.0", ActiveSlot: "blue"})
+	if err != nil {
+		t.Fatalf("CreateSnapshot: %v", err)
+	}
+	// Overwrite seed with a different threshold, then restore snapshot
+	intent.Memory.CompactionTokenThreshold = 9000
+	if err := config.WriteSystemConfigSeed(remHome, intent); err != nil {
+		t.Fatalf("WriteSystemConfigSeed overwrite: %v", err)
+	}
+	if err := config.RestoreSnapshot(remHome, snapID); err != nil {
+		t.Fatalf("RestoreSnapshot: %v", err)
+	}
+	restored, err := os.ReadFile(filepath.Join(remHome, "config", "system-config.seed.json"))
+	if err != nil {
+		t.Fatalf("read restored seed: %v", err)
+	}
+	if string(restored) != string(rawSeed) {
+		t.Fatalf("expected restored seed to match original snapshot")
 	}
 }

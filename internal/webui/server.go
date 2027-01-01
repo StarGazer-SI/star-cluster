@@ -240,11 +240,20 @@ func (s *Server) handleSaveConfig(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	req.Intent.Memory = config.NormalizeMemoryConfig(req.Intent.Memory)
+	if err := config.ValidateMemoryConfig(req.Intent.Memory); err != nil {
+		http.Error(w, err.Error(), http.StatusUnprocessableEntity)
+		return
+	}
 	if err := config.EnsureHomeLayout(s.RemHome); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	if err := config.SaveIntent(s.RemHome, req.Intent); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if err := config.WriteSystemConfigSeed(s.RemHome, req.Intent); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}

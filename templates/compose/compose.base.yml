@@ -15,6 +15,7 @@ x-api-common: &api-common
     HOST: "0.0.0.0"
     PORT: "8000"
   volumes:
+    - ${REM_CONFIG_DIR:-../config}:/etc/rem/config:ro
     - rem_duckdb_data:/app/data
     - rem_model_cache:/app/.cache
   extra_hosts:

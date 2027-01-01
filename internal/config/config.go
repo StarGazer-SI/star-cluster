@@ -42,6 +42,210 @@ type InitialAccountConfig struct {
 	Role     string `json:"role"` // SUPER_ADMIN | ADMIN | STAFF_USER | PUBLIC_USER
 }
 
+// MemorySeedConfig holds initial Topic Bucket v2 & Tier 2/3 memory parameters
+// rendered into ${REM_HOME}/config/system-config.seed.json (SYSTEM_CONFIG_SEED_PATH).
+// Seed-if-absent on initial boot; live-editable afterward in Rem Admin Settings without restart.
+type MemorySeedConfig struct {
+	CompactionTokenThreshold int     `json:"compaction_token_threshold"`
+	DefaultMaxBriefTokens    int     `json:"default_max_brief_tokens"`
+	MaxUncompactedBatch      int     `json:"max_uncompacted_batch"`
+	RecentTurnsLimit         int     `json:"recent_turns_limit"`
+	ColdArchiveTurnGap       int     `json:"cold_archive_turn_gap"`
+	ActiveStickyThreshold    float64 `json:"active_sticky_threshold"`
+	ReturnTopicThreshold     float64 `json:"return_topic_threshold"`
+	ReturnMargin             float64 `json:"return_margin"`
+	DedupThreshold           float64 `json:"dedup_threshold"`
+	TopicPruneMaxK           int     `json:"topic_prune_max_k"`
+	TopicPruneMinScore       float64 `json:"topic_prune_min_score"`
+	TopicPruneTokenBudget    int     `json:"topic_prune_token_budget"`
+	GlobalMemoryTokenBudget  int     `json:"global_memory_token_budget"`
+	FolderMemoryTokenBudget  int     `json:"folder_memory_token_budget"`
+	SummarizerMaxTokens      int     `json:"summarizer_max_tokens"`
+}
+
+func DefaultMemoryConfig() MemorySeedConfig {
+	return MemorySeedConfig{
+		CompactionTokenThreshold: 4000,
+		DefaultMaxBriefTokens:    1500,
+		MaxUncompactedBatch:      40,
+		RecentTurnsLimit:         3,
+		ColdArchiveTurnGap:       50,
+		ActiveStickyThreshold:    0.78,
+		ReturnTopicThreshold:     0.72,
+		ReturnMargin:             0.08,
+		DedupThreshold:           0.85,
+		TopicPruneMaxK:           2,
+		TopicPruneMinScore:       0.45,
+		TopicPruneTokenBudget:    3500,
+		GlobalMemoryTokenBudget:  450,
+		FolderMemoryTokenBudget:  600,
+		SummarizerMaxTokens:      2500,
+	}
+}
+
+// NormalizeMemoryConfig backfills unset zero fields with Topic Bucket v2 defaults so
+// legacy rem.yaml files or partial payloads never produce invalid zero thresholds.
+func NormalizeMemoryConfig(m MemorySeedConfig) MemorySeedConfig {
+	def := DefaultMemoryConfig()
+	if m.CompactionTokenThreshold == 0 {
+		m.CompactionTokenThreshold = def.CompactionTokenThreshold
+	}
+	if m.DefaultMaxBriefTokens == 0 {
+		m.DefaultMaxBriefTokens = def.DefaultMaxBriefTokens
+	}
+	if m.MaxUncompactedBatch == 0 {
+		m.MaxUncompactedBatch = def.MaxUncompactedBatch
+	}
+	if m.RecentTurnsLimit == 0 {
+		m.RecentTurnsLimit = def.RecentTurnsLimit
+	}
+	if m.ColdArchiveTurnGap == 0 {
+		m.ColdArchiveTurnGap = def.ColdArchiveTurnGap
+	}
+	if m.ActiveStickyThreshold == 0 {
+		m.ActiveStickyThreshold = def.ActiveStickyThreshold
+	}
+	if m.ReturnTopicThreshold == 0 {
+		m.ReturnTopicThreshold = def.ReturnTopicThreshold
+	}
+	if m.ReturnMargin == 0 {
+		m.ReturnMargin = def.ReturnMargin
+	}
+	if m.DedupThreshold == 0 {
+		m.DedupThreshold = def.DedupThreshold
+	}
+	if m.TopicPruneMaxK == 0 {
+		m.TopicPruneMaxK = def.TopicPruneMaxK
+	}
+	if m.TopicPruneMinScore == 0 {
+		m.TopicPruneMinScore = def.TopicPruneMinScore
+	}
+	if m.TopicPruneTokenBudget == 0 {
+		m.TopicPruneTokenBudget = def.TopicPruneTokenBudget
+	}
+	if m.GlobalMemoryTokenBudget == 0 {
+		m.GlobalMemoryTokenBudget = def.GlobalMemoryTokenBudget
+	}
+	if m.FolderMemoryTokenBudget == 0 {
+		m.FolderMemoryTokenBudget = def.FolderMemoryTokenBudget
+	}
+	if m.SummarizerMaxTokens == 0 {
+		m.SummarizerMaxTokens = def.SummarizerMaxTokens
+	}
+	return m
+}
+
+// ValidateMemoryConfig enforces the same bounds and cross-field invariants as server MemoryConfig.
+func ValidateMemoryConfig(m MemorySeedConfig) error {
+	if m.CompactionTokenThreshold < 200 || m.CompactionTokenThreshold > 32000 {
+		return fmt.Errorf("memory.compaction_token_threshold must be between 200 and 32000 (got %d)", m.CompactionTokenThreshold)
+	}
+	if m.DefaultMaxBriefTokens < 100 || m.DefaultMaxBriefTokens > 8000 {
+		return fmt.Errorf("memory.default_max_brief_tokens must be between 100 and 8000 (got %d)", m.DefaultMaxBriefTokens)
+	}
+	if m.MaxUncompactedBatch < 1 || m.MaxUncompactedBatch > 100 {
+		return fmt.Errorf("memory.max_uncompacted_batch must be between 1 and 100 (got %d)", m.MaxUncompactedBatch)
+	}
+	if m.RecentTurnsLimit < 1 || m.RecentTurnsLimit > 20 {
+		return fmt.Errorf("memory.recent_turns_limit must be between 1 and 20 (got %d)", m.RecentTurnsLimit)
+	}
+	if m.ColdArchiveTurnGap < 5 || m.ColdArchiveTurnGap > 1000 {
+		return fmt.Errorf("memory.cold_archive_turn_gap must be between 5 and 1000 (got %d)", m.ColdArchiveTurnGap)
+	}
+	if m.ActiveStickyThreshold < 0 || m.ActiveStickyThreshold > 1 {
+		return fmt.Errorf("memory.active_sticky_threshold must be between 0.0 and 1.0")
+	}
+	if m.ReturnTopicThreshold < 0 || m.ReturnTopicThreshold > 1 {
+		return fmt.Errorf("memory.return_topic_threshold must be between 0.0 and 1.0")
+	}
+	if m.ActiveStickyThreshold <= m.ReturnTopicThreshold {
+		return fmt.Errorf("memory.active_sticky_threshold (%.2f) must be strictly greater than memory.return_topic_threshold (%.2f)", m.ActiveStickyThreshold, m.ReturnTopicThreshold)
+	}
+	if m.ReturnMargin < 0 || m.ReturnMargin > 1 {
+		return fmt.Errorf("memory.return_margin must be between 0.0 and 1.0")
+	}
+	if m.DedupThreshold < 0 || m.DedupThreshold > 1 {
+		return fmt.Errorf("memory.dedup_threshold must be between 0.0 and 1.0")
+	}
+	if m.TopicPruneMaxK < 1 || m.TopicPruneMaxK > 50 {
+		return fmt.Errorf("memory.topic_prune_max_k must be between 1 and 50 (got %d)", m.TopicPruneMaxK)
+	}
+	if m.TopicPruneMinScore < 0 || m.TopicPruneMinScore > 1 {
+		return fmt.Errorf("memory.topic_prune_min_score must be between 0.0 and 1.0")
+	}
+	if m.TopicPruneTokenBudget < 64 || m.TopicPruneTokenBudget > 32000 {
+		return fmt.Errorf("memory.topic_prune_token_budget must be between 64 and 32000 (got %d)", m.TopicPruneTokenBudget)
+	}
+	if m.GlobalMemoryTokenBudget < 100 || m.GlobalMemoryTokenBudget > 4000 {
+		return fmt.Errorf("memory.global_memory_token_budget must be between 100 and 4000 (got %d)", m.GlobalMemoryTokenBudget)
+	}
+	if m.FolderMemoryTokenBudget < 100 || m.FolderMemoryTokenBudget > 4000 {
+		return fmt.Errorf("memory.folder_memory_token_budget must be between 100 and 4000 (got %d)", m.FolderMemoryTokenBudget)
+	}
+	if m.SummarizerMaxTokens < 256 || m.SummarizerMaxTokens > 32768 {
+		return fmt.Errorf("memory.summarizer_max_tokens must be between 256 and 32768 (got %d)", m.SummarizerMaxTokens)
+	}
+	return nil
+}
+
+// RenderSystemConfigSeed generates the JSON file consumed by the API server's
+// SYSTEM_CONFIG_SEED_PATH (seed-if-absent into PostgreSQL + Redis).
+func RenderSystemConfigSeed(intent ClusterIntent) ([]byte, error) {
+	m := NormalizeMemoryConfig(intent.Memory)
+	if err := ValidateMemoryConfig(m); err != nil {
+		return nil, err
+	}
+	doc := map[string]any{
+		"sections": map[string]any{
+			"memory.config": map[string]any{
+				"active_sticky_threshold":    m.ActiveStickyThreshold,
+				"cold_archive_turn_gap":      m.ColdArchiveTurnGap,
+				"compaction_token_threshold": m.CompactionTokenThreshold,
+				"dedup_threshold":            m.DedupThreshold,
+				"default_max_brief_tokens":   m.DefaultMaxBriefTokens,
+				"folder_memory_token_budget": m.FolderMemoryTokenBudget,
+				"global_memory_token_budget": m.GlobalMemoryTokenBudget,
+				"max_uncompacted_batch":      m.MaxUncompactedBatch,
+				"recent_turns_limit":         m.RecentTurnsLimit,
+				"return_margin":              m.ReturnMargin,
+				"return_topic_threshold":     m.ReturnTopicThreshold,
+				"summarizer_max_tokens":      m.SummarizerMaxTokens,
+				"topic_prune": map[string]any{
+					"max_k":          m.TopicPruneMaxK,
+					"min_score":      m.TopicPruneMinScore,
+					"relative_ratio": 0.65,
+					"token_budget":   m.TopicPruneTokenBudget,
+				},
+			},
+		},
+	}
+	raw, err := json.MarshalIndent(doc, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	return append(raw, '\n'), nil
+}
+
+// WriteSystemConfigSeed atomically writes ${REM_HOME}/config/system-config.seed.json
+// with world-readable permissions so the read-only mounted container can ingest it on boot.
+func WriteSystemConfigSeed(remHome string, intent ClusterIntent) error {
+	raw, err := RenderSystemConfigSeed(intent)
+	if err != nil {
+		return err
+	}
+	cfgDir := filepath.Join(remHome, "config")
+	if err := os.MkdirAll(cfgDir, 0o755); err != nil {
+		return fmt.Errorf("create config dir: %w", err)
+	}
+	target := filepath.Join(cfgDir, "system-config.seed.json")
+	tmp := target + ".tmp"
+	if err := os.WriteFile(tmp, raw, 0o644); err != nil {
+		return err
+	}
+	_ = os.Chmod(tmp, 0o644)
+	return os.Rename(tmp, target)
+}
+
 type ServicesConfig struct {
 	Postgres struct {
 		Mode        BackendMode `json:"mode"`
@@ -105,7 +309,8 @@ type ClusterIntent struct {
 	MinIOSubdomain string            `json:"minio_subdomain"`
 	Autostart      bool              `json:"autostart"`
 	OfflineMode    bool              `json:"offline_mode"`
-	Services       ServicesConfig    `json:"services"`
+	Services           ServicesConfig         `json:"services"`
+	Memory             MemorySeedConfig       `json:"memory"`
 	SuperAdmin         SuperAdminConfig       `json:"superadmin"`
 	AdditionalAccounts []InitialAccountConfig `json:"additional_accounts"`
 	Tier0Overrides     map[string]string      `json:"tier0_overrides"`
@@ -170,6 +375,7 @@ func DefaultIntent() ClusterIntent {
 		HTTPPort:       80,
 		HTTPSPort:      443,
 		Autostart:      true,
+		Memory:         DefaultMemoryConfig(),
 		Tier0Overrides: map[string]string{},
 	}
 	intent.Services.Postgres.Mode = ModeManaged
@@ -262,12 +468,17 @@ func EnsureHomeLayout(remHome string) error {
 		filepath.Join(remHome, "manifest"),
 		filepath.Join(remHome, "compose"),
 		filepath.Join(remHome, "caddy"),
+		filepath.Join(remHome, "config"),
 		filepath.Join(remHome, "run"),
 		filepath.Join(remHome, "snapshots"),
 		filepath.Join(remHome, "backups"),
 	}
 	for _, d := range dirs {
-		if err := os.MkdirAll(d, 0o700); err != nil {
+		perm := os.FileMode(0o700)
+		if filepath.Base(d) == "config" {
+			perm = 0o755
+		}
+		if err := os.MkdirAll(d, perm); err != nil {
 			return fmt.Errorf("create dir %s: %w", d, err)
 		}
 	}
@@ -325,6 +536,7 @@ func LoadIntent(remHome string) (ClusterIntent, error) {
 	if intent.Tier0Overrides == nil {
 		intent.Tier0Overrides = map[string]string{}
 	}
+	intent.Memory = NormalizeMemoryConfig(intent.Memory)
 	return intent, nil
 }
 
@@ -455,10 +667,12 @@ func RenderEnvMap(intent ClusterIntent, secrets GeneratedSecrets, lock Lockfile,
 		"COOKIE_SECURE":                 boolStr(!isPlainHTTP),
 
 		// Compose & image wiring
-		"REM_ENV_FILE":       filepath.ToSlash(filepath.Join(remHome, ".env")),
-		"REM_CADDY_DIR":      filepath.ToSlash(filepath.Join(remHome, "caddy")),
-		"REM_RUN_DIR":        filepath.ToSlash(filepath.Join(remHome, "run")),
-		"REM_HTTP_PORT":      fmt.Sprintf("%d", nonZero(intent.HTTPPort, 80)),
+		"REM_ENV_FILE":            filepath.ToSlash(filepath.Join(remHome, ".env")),
+		"REM_CADDY_DIR":           filepath.ToSlash(filepath.Join(remHome, "caddy")),
+		"REM_CONFIG_DIR":          filepath.ToSlash(filepath.Join(remHome, "config")),
+		"REM_RUN_DIR":             filepath.ToSlash(filepath.Join(remHome, "run")),
+		"SYSTEM_CONFIG_SEED_PATH": "/etc/rem/config/system-config.seed.json",
+		"REM_HTTP_PORT":           fmt.Sprintf("%d", nonZero(intent.HTTPPort, 80)),
 		"REM_HTTPS_PORT":     fmt.Sprintf("%d", nonZero(intent.HTTPSPort, 443)),
 		"REM_WEB_IMAGE":      lock.Images["rem_web"],
 		"REM_CADDY_IMAGE":    lock.Images["caddy"],
@@ -655,6 +869,9 @@ func CreateSnapshot(remHome string, st HostState) (string, error) {
 			_ = WriteSecretFile(filepath.Join(dir, name), data)
 		}
 	}
+	if seedData, err := os.ReadFile(filepath.Join(remHome, "config", "system-config.seed.json")); err == nil {
+		_ = WriteSecretFile(filepath.Join(dir, "system-config.seed.json"), seedData)
+	}
 	meta := SnapshotMeta{
 		ID:             id,
 		CreatedAt:      time.Now().UTC().Format(time.RFC3339),
@@ -711,6 +928,15 @@ func RestoreSnapshot(remHome string, snapshotID string) error {
 			if err := WriteSecretFile(filepath.Join(remHome, name), data); err != nil {
 				return err
 			}
+		}
+	}
+	if seedData, err := os.ReadFile(filepath.Join(dir, "system-config.seed.json")); err == nil {
+		cfgDir := filepath.Join(remHome, "config")
+		if err := os.MkdirAll(cfgDir, 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(cfgDir, "system-config.seed.json"), seedData, 0o644); err != nil {
+			return err
 		}
 	}
 	return nil

@@ -40,6 +40,24 @@ export interface InitialAccountDraft {
   role: AccountRole
 }
 
+export interface MemorySeedConfig {
+  compaction_token_threshold: number
+  default_max_brief_tokens: number
+  max_uncompacted_batch: number
+  recent_turns_limit: number
+  cold_archive_turn_gap: number
+  active_sticky_threshold: number
+  return_topic_threshold: number
+  return_margin: number
+  dedup_threshold: number
+  topic_prune_max_k: number
+  topic_prune_min_score: number
+  topic_prune_token_budget: number
+  global_memory_token_budget: number
+  folder_memory_token_budget: number
+  summarizer_max_tokens: number
+}
+
 export interface ClusterIntent {
   domain: string
   http_port: number
@@ -91,6 +109,7 @@ export interface ClusterIntent {
       model: string
     }
   }
+  memory: MemorySeedConfig
   superadmin: SuperAdminDraft
   additional_accounts: InitialAccountDraft[]
   tier0_overrides: Record<string, string>

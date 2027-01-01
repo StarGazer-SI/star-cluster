@@ -106,6 +106,10 @@ func Execute(ctx context.Context, opts Options) error {
 	if errs := opts.Manifest.ValidateEnvMap(envMap, true); len(errs) > 0 {
 		return fmt.Errorf("Tier 0 validation failed: %v", errs)
 	}
+	opts.Intent.Memory = config.NormalizeMemoryConfig(opts.Intent.Memory)
+	if err := config.ValidateMemoryConfig(opts.Intent.Memory); err != nil {
+		return fmt.Errorf("Memory configuration validation failed: %w", err)
+	}
 
 	// Enforce index_bound lock after initial deploy (D6 / O12)
 	newFP := manifest.IndexBoundFingerprint(envMap)
@@ -123,6 +127,9 @@ func Execute(ctx context.Context, opts Options) error {
 
 	if err := config.WriteSecretFile(filepath.Join(opts.RemHome, ".env"), config.FormatDotEnv(envMap)); err != nil {
 		return fmt.Errorf("write .env: %w", err)
+	}
+	if err := config.WriteSystemConfigSeed(opts.RemHome, opts.Intent); err != nil {
+		return fmt.Errorf("write system-config.seed.json: %w", err)
 	}
 
 	infraProfiles := docker.ComputeInfraProfiles(opts.Intent)

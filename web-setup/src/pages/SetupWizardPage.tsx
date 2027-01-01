@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   AlertTriangle,
+  Brain,
   Check,
   Copy,
   Cpu,
@@ -39,6 +40,7 @@ import type {
   BackendMode,
   ClusterIntent,
   LocalModelStatus,
+  MemorySeedConfig,
   OpsBootstrapResponse,
   ProbeResult,
   RerankerBackend,
@@ -46,7 +48,25 @@ import type {
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
 import { StatusBadge } from '@/shared/ui/StatusBadge'
 
-type NavSection = 'host' | 'superadmin' | 'infra' | 'models' | 'tier0' | 'deploy'
+type NavSection = 'host' | 'superadmin' | 'infra' | 'models' | 'memory' | 'tier0' | 'deploy'
+
+const DEFAULT_MEMORY_CONFIG: MemorySeedConfig = {
+  compaction_token_threshold: 4000,
+  default_max_brief_tokens: 1500,
+  max_uncompacted_batch: 40,
+  recent_turns_limit: 3,
+  cold_archive_turn_gap: 50,
+  active_sticky_threshold: 0.78,
+  return_topic_threshold: 0.72,
+  return_margin: 0.08,
+  dedup_threshold: 0.85,
+  topic_prune_max_k: 2,
+  topic_prune_min_score: 0.45,
+  topic_prune_token_budget: 3500,
+  global_memory_token_budget: 450,
+  folder_memory_token_budget: 600,
+  summarizer_max_tokens: 2500,
+}
 
 interface SetupWizardPageProps {
   onOpenDownloadPage: () => void
@@ -57,6 +77,7 @@ const NAV_ITEMS: Array<{ id: NavSection; label: string; icon: typeof Globe }> = 
   { id: 'superadmin', label: 'Admin Account', icon: UserCheck },
   { id: 'infra', label: 'Infrastructure', icon: Database },
   { id: 'models', label: 'Models', icon: Cpu },
+  { id: 'memory', label: 'Memory', icon: Brain },
   { id: 'tier0', label: 'Advanced', icon: Sliders },
   { id: 'deploy', label: 'Verify & Deploy', icon: Play },
 ]
@@ -235,6 +256,10 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
             model: res.data.intent?.services?.reranker?.model ?? 'rerank-v3.5',
           },
         },
+        memory: {
+          ...DEFAULT_MEMORY_CONFIG,
+          ...(res.data.intent?.memory ?? {}),
+        },
         superadmin: {
           username: res.data.intent?.superadmin?.username ?? 'admin',
           email: res.data.intent?.superadmin?.email ?? '',
@@ -311,10 +336,32 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
   }
 
   const isPlainHTTP = isPlainHTTPDomain(intent.domain)
+  const memoryHysteresisInvalid =
+    intent.memory.active_sticky_threshold <= intent.memory.return_topic_threshold
   const superadminPassword = intent.superadmin?.password ?? ''
   const superadminPasswordValid =
     bootstrap.initialized ||
     (superadminPassword.length >= 12 && superadminPassword === confirmPassword)
+
+  const updateMemoryField = <K extends keyof MemorySeedConfig>(
+    key: K,
+    raw: string,
+    kind: 'int' | 'float',
+  ) => {
+    const parsed = kind === 'int' ? parseInt(raw, 10) : parseFloat(raw)
+    if (Number.isNaN(parsed)) return
+    setIntent((prev) =>
+      prev
+        ? {
+            ...prev,
+            memory: {
+              ...prev.memory,
+              [key]: parsed,
+            },
+          }
+        : prev,
+    )
+  }
 
   const updateServiceMode = (
     svc: 'postgres' | 'redis' | 'qdrant' | 's3' | 'llm' | 'embeddings',
@@ -342,6 +389,14 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
         text: 'Please set and confirm an initial SuperAdmin password (at least 12 characters).',
       })
       setSection('superadmin')
+      return
+    }
+    if (memoryHysteresisInvalid) {
+      setFeedback({
+        tone: 'error',
+        text: 'Stay-on-Topic threshold must be strictly greater than Resume Prior Topic threshold.',
+      })
+      setSection('memory')
       return
     }
     setSaving(true)
@@ -2437,7 +2492,402 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
               </section>
             ) : null}
 
-            {/* SECTION 5: Advanced Tier 0 Manifest Editor */}
+            {/* SECTION 5: Model Memory & Compaction Seed */}
+            {section === 'memory' ? (
+              <section className="space-y-6 rounded-2xl border border-border-subtle bg-surface-elevated p-5 sm:p-6">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-semibold text-ink-primary">
+                      Model Memory &amp; Compaction Defaults
+                    </h2>
+                    <p className="mt-1 text-sm text-ink-secondary">
+                      Configure Topic Bucket compaction thresholds, recall budgets, and user/project
+                      memory limits seeded into PostgreSQL &amp; Redis on initial deployment. After
+                      boot, administrators can live-tune these values without restart in{' '}
+                      <span className="font-medium text-ink-primary">Rem Admin Settings</span>.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setIntent({
+                        ...intent,
+                        memory: { ...DEFAULT_MEMORY_CONFIG },
+                      })
+                    }
+                    className="min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface-elevated px-3.5 text-xs font-medium text-ink-primary hover:bg-surface-subtle"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Reset Defaults</span>
+                  </button>
+                </div>
+
+                {bootstrap.initialized ? (
+                  <div className="rounded-xl border border-accent/25 bg-accent-soft/60 px-4 py-3 text-xs text-ink-secondary">
+                    <span className="font-medium text-accent">Seed-if-absent behavior:</span>{' '}
+                    Because this cluster is already initialized, changing these values updates the
+                    deployment seed file for fresh installs without overwriting existing live edits
+                    made inside Rem Admin Settings.
+                  </div>
+                ) : null}
+
+                {memoryHysteresisInvalid ? (
+                  <div className="flex items-start gap-2 rounded-xl border border-status-error/30 bg-status-error-soft px-4 py-3 text-xs text-status-error">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>
+                      <strong>Stay-on-Topic Threshold</strong> (
+                      {intent.memory.active_sticky_threshold}) must be strictly greater than{' '}
+                      <strong>Resume Prior Topic Threshold</strong> (
+                      {intent.memory.return_topic_threshold}).
+                    </span>
+                  </div>
+                ) : null}
+
+                {/* Group 1: Compaction & Living Topic Briefs */}
+                <div className="space-y-4 border-t border-border-subtle pt-5">
+                  <div>
+                    <h3 className="text-sm font-semibold text-ink-primary">
+                      Compaction &amp; Living Topic Briefs
+                    </h3>
+                    <p className="mt-0.5 text-xs text-ink-secondary">
+                      Controls when uncompacted conversation turns inside a topic are summarized
+                      into a Two-Band Living Topic Brief.
+                    </p>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="block space-y-1.5">
+                      <span className="text-sm font-medium text-ink-primary">
+                        Compaction Token Threshold
+                      </span>
+                      <input
+                        type="number"
+                        min={200}
+                        max={32000}
+                        step={100}
+                        value={intent.memory.compaction_token_threshold}
+                        onChange={(e) =>
+                          updateMemoryField('compaction_token_threshold', e.target.value, 'int')
+                        }
+                        className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-sm tabular-nums text-ink-primary"
+                      />
+                      <span className="block text-xs text-ink-muted">
+                        Uncompacted raw tokens per topic before background compaction runs (200–32,000; default 4,000).
+                      </span>
+                    </label>
+
+                    <label className="block space-y-1.5">
+                      <span className="text-sm font-medium text-ink-primary">
+                        Target Topic Brief Size (Tokens)
+                      </span>
+                      <input
+                        type="number"
+                        min={100}
+                        max={8000}
+                        step={50}
+                        value={intent.memory.default_max_brief_tokens}
+                        onChange={(e) =>
+                          updateMemoryField('default_max_brief_tokens', e.target.value, 'int')
+                        }
+                        className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-sm tabular-nums text-ink-primary"
+                      />
+                      <span className="block text-xs text-ink-muted">
+                        Target token budget for each compressed topic brief (100–8,000; default 1,500).
+                      </span>
+                    </label>
+
+                    <label className="block space-y-1.5">
+                      <span className="text-sm font-medium text-ink-primary">
+                        Max Raw Turns Safety Cap
+                      </span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={100}
+                        step={1}
+                        value={intent.memory.max_uncompacted_batch}
+                        onChange={(e) =>
+                          updateMemoryField('max_uncompacted_batch', e.target.value, 'int')
+                        }
+                        className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-sm tabular-nums text-ink-primary"
+                      />
+                      <span className="block text-xs text-ink-muted">
+                        Forces compaction when a topic reaches this many raw turns even for short messages (default 40).
+                      </span>
+                    </label>
+
+                    <label className="block space-y-1.5">
+                      <span className="text-sm font-medium text-ink-primary">
+                        Summarizer Max Output Tokens
+                      </span>
+                      <input
+                        type="number"
+                        min={256}
+                        max={32768}
+                        step={100}
+                        value={intent.memory.summarizer_max_tokens}
+                        onChange={(e) =>
+                          updateMemoryField('summarizer_max_tokens', e.target.value, 'int')
+                        }
+                        className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-sm tabular-nums text-ink-primary"
+                      />
+                      <span className="block text-xs text-ink-muted">
+                        Output token ceiling per compaction call (default 2,500).
+                      </span>
+                    </label>
+
+                    <label className="block space-y-1.5">
+                      <span className="text-sm font-medium text-ink-primary">
+                        Recent Verbatim Turns Kept
+                      </span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={20}
+                        step={1}
+                        value={intent.memory.recent_turns_limit}
+                        onChange={(e) =>
+                          updateMemoryField('recent_turns_limit', e.target.value, 'int')
+                        }
+                        className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-sm tabular-nums text-ink-primary"
+                      />
+                      <span className="block text-xs text-ink-muted">
+                        Latest turns always kept verbatim in short-term memory (default 3).
+                      </span>
+                    </label>
+
+                    <label className="block space-y-1.5">
+                      <span className="text-sm font-medium text-ink-primary">
+                        Cold Archive Inactivity Gap (Turns)
+                      </span>
+                      <input
+                        type="number"
+                        min={5}
+                        max={1000}
+                        step={5}
+                        value={intent.memory.cold_archive_turn_gap}
+                        onChange={(e) =>
+                          updateMemoryField('cold_archive_turn_gap', e.target.value, 'int')
+                        }
+                        className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-sm tabular-nums text-ink-primary"
+                      />
+                      <span className="block text-xs text-ink-muted">
+                        Turns without activity before an older topic is archived (default 50).
+                      </span>
+                    </label>
+                  </div>
+                </div>
+
+                {/* Group 2: Cross-Conversation Memory Budgets (Tier 2 & Tier 3) */}
+                <div className="space-y-4 border-t border-border-subtle pt-5">
+                  <div>
+                    <h3 className="text-sm font-semibold text-ink-primary">
+                      Global &amp; Project Memory Budgets
+                    </h3>
+                    <p className="mt-0.5 text-xs text-ink-secondary">
+                      Token budgets for private standing user preferences (Tier 2) and per-folder
+                      project memory (Tier 3) injected into the cached system prefix.
+                    </p>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="block space-y-1.5">
+                      <span className="text-sm font-medium text-ink-primary">
+                        Global User Memory Budget (Tokens)
+                      </span>
+                      <input
+                        type="number"
+                        min={100}
+                        max={4000}
+                        step={50}
+                        value={intent.memory.global_memory_token_budget}
+                        onChange={(e) =>
+                          updateMemoryField('global_memory_token_budget', e.target.value, 'int')
+                        }
+                        className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-sm tabular-nums text-ink-primary"
+                      />
+                      <span className="block text-xs text-ink-muted">
+                        Applies to each user&apos;s personal rules &amp; preferences (default 450).
+                      </span>
+                    </label>
+
+                    <label className="block space-y-1.5">
+                      <span className="text-sm font-medium text-ink-primary">
+                        Project / Folder Memory Budget (Tokens)
+                      </span>
+                      <input
+                        type="number"
+                        min={100}
+                        max={4000}
+                        step={50}
+                        value={intent.memory.folder_memory_token_budget}
+                        onChange={(e) =>
+                          updateMemoryField('folder_memory_token_budget', e.target.value, 'int')
+                        }
+                        className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-sm tabular-nums text-ink-primary"
+                      />
+                      <span className="block text-xs text-ink-muted">
+                        Applies to folder-scoped project context inherited by conversations (default 600).
+                      </span>
+                    </label>
+                  </div>
+                </div>
+
+                {/* Group 3: Dynamic Topic RAG & Drift Routing */}
+                <div className="space-y-4 border-t border-border-subtle pt-5">
+                  <div>
+                    <h3 className="text-sm font-semibold text-ink-primary">
+                      Dynamic Topic Recall &amp; Drift Routing
+                    </h3>
+                    <p className="mt-0.5 text-xs text-ink-secondary">
+                      Similarity thresholds and token budgets governing how Rem matches queries to
+                      active or past topic buckets.
+                    </p>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="block space-y-1.5">
+                      <span className="text-sm font-medium text-ink-primary">
+                        Max Recalled Topics (K)
+                      </span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={50}
+                        step={1}
+                        value={intent.memory.topic_prune_max_k}
+                        onChange={(e) =>
+                          updateMemoryField('topic_prune_max_k', e.target.value, 'int')
+                        }
+                        className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-sm tabular-nums text-ink-primary"
+                      />
+                      <span className="block text-xs text-ink-muted">
+                        Maximum topic buckets retrieved per query (default 2).
+                      </span>
+                    </label>
+
+                    <label className="block space-y-1.5">
+                      <span className="text-sm font-medium text-ink-primary">
+                        Recalled Topic Token Budget
+                      </span>
+                      <input
+                        type="number"
+                        min={64}
+                        max={32000}
+                        step={100}
+                        value={intent.memory.topic_prune_token_budget}
+                        onChange={(e) =>
+                          updateMemoryField('topic_prune_token_budget', e.target.value, 'int')
+                        }
+                        className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-sm tabular-nums text-ink-primary"
+                      />
+                      <span className="block text-xs text-ink-muted">
+                        Max tokens injected from recalled topic briefs (default 3,500).
+                      </span>
+                    </label>
+
+                    <label className="block space-y-1.5">
+                      <span className="text-sm font-medium text-ink-primary">
+                        Min Topic Recall Score
+                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={1}
+                        step={0.01}
+                        value={intent.memory.topic_prune_min_score}
+                        onChange={(e) =>
+                          updateMemoryField('topic_prune_min_score', e.target.value, 'float')
+                        }
+                        className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-sm tabular-nums text-ink-primary"
+                      />
+                      <span className="block text-xs text-ink-muted">
+                        Minimum hybrid relevance score to recall a topic (default 0.45).
+                      </span>
+                    </label>
+
+                    <label className="block space-y-1.5">
+                      <span className="text-sm font-medium text-ink-primary">
+                        Topic Deduplication Threshold
+                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={1}
+                        step={0.01}
+                        value={intent.memory.dedup_threshold}
+                        onChange={(e) =>
+                          updateMemoryField('dedup_threshold', e.target.value, 'float')
+                        }
+                        className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-sm tabular-nums text-ink-primary"
+                      />
+                      <span className="block text-xs text-ink-muted">
+                        Cosine similarity cutoff to reuse an existing topic instead of creating a duplicate (default 0.85).
+                      </span>
+                    </label>
+
+                    <label className="block space-y-1.5">
+                      <span className="text-sm font-medium text-ink-primary">
+                        Stay-on-Topic Threshold
+                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={1}
+                        step={0.01}
+                        value={intent.memory.active_sticky_threshold}
+                        onChange={(e) =>
+                          updateMemoryField('active_sticky_threshold', e.target.value, 'float')
+                        }
+                        className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-sm tabular-nums text-ink-primary"
+                      />
+                      <span className="block text-xs text-ink-muted">
+                        Similarity needed to keep a turn inside the active topic (default 0.78).
+                      </span>
+                    </label>
+
+                    <label className="block space-y-1.5">
+                      <span className="text-sm font-medium text-ink-primary">
+                        Resume Prior Topic Threshold
+                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={1}
+                        step={0.01}
+                        value={intent.memory.return_topic_threshold}
+                        onChange={(e) =>
+                          updateMemoryField('return_topic_threshold', e.target.value, 'float')
+                        }
+                        className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-sm tabular-nums text-ink-primary"
+                      />
+                      <span className="block text-xs text-ink-muted">
+                        Minimum similarity to reopen an earlier topic bucket (must stay below Stay-on-Topic; default 0.72).
+                      </span>
+                    </label>
+
+                    <label className="block space-y-1.5">
+                      <span className="text-sm font-medium text-ink-primary">
+                        Topic Switch Margin
+                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={1}
+                        step={0.01}
+                        value={intent.memory.return_margin}
+                        onChange={(e) =>
+                          updateMemoryField('return_margin', e.target.value, 'float')
+                        }
+                        className="min-h-11 w-full rounded-lg border border-border-strong bg-surface-canvas px-3 font-mono text-sm tabular-nums text-ink-primary"
+                      />
+                      <span className="block text-xs text-ink-muted">
+                        Score lead required over the active topic before switching back (default 0.08).
+                      </span>
+                    </label>
+                  </div>
+                </div>
+              </section>
+            ) : null}
+
+            {/* SECTION 6: Advanced Tier 0 Manifest Editor */}
             {section === 'tier0' ? (
               <section className="space-y-5 rounded-2xl border border-border-subtle bg-surface-elevated p-5 sm:p-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -2447,8 +2897,8 @@ export function SetupWizardPage({ onOpenDownloadPage }: SetupWizardPageProps) {
                     </h2>
                     <p className="mt-1 text-sm text-ink-secondary">
                       Generated dynamically from the server manifest (v{bootstrap.manifest.schema_version}).
-                      AI retrieval weights, budgets, and thresholds are tuned live inside Project
-                      Rem Admin Settings and are intentionally excluded here.
+                      AI retrieval weights, budgets, and thresholds are tuned live inside Rem Admin
+                      Settings and are intentionally excluded here.
                     </p>
                   </div>
                   {bootstrap.initialized && !indexBoundUnlocked ? (

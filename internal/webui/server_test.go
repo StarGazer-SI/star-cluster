@@ -2,8 +2,11 @@ package webui_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 
 	starcluster "github.com/StarGazer-SI/star-cluster"
@@ -70,5 +73,47 @@ func TestBootstrapReturnsDiscoveryAndUpgradeMetadata(t *testing.T) {
 		if !bytes.Contains([]byte(body), []byte(want)) {
 			t.Fatalf("expected bootstrap response to contain %s, got:\n%s", want, body)
 		}
+	}
+}
+
+func TestSaveConfigValidatesAndWritesMemorySeed(t *testing.T) {
+	srv := newTestServer(t)
+
+	// Invalid hysteresis must be rejected with 422
+	badIntent := config.DefaultIntent()
+	badIntent.Memory.ActiveStickyThreshold = 0.65
+	badIntent.Memory.ReturnTopicThreshold = 0.72
+	badPayload, _ := json.Marshal(map[string]any{"intent": badIntent})
+	badReq := httptest.NewRequest(http.MethodPut, "/api/ops/config", bytes.NewReader(badPayload))
+	badReq.Header.Set("Authorization", "Bearer "+srv.Token)
+	badRec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(badRec, badReq)
+	if badRec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("expected 422 for invalid memory thresholds, got %d: %s", badRec.Code, badRec.Body.String())
+	}
+
+	// Valid memory config persists rem.yaml AND config/system-config.seed.json
+	goodIntent := config.DefaultIntent()
+	goodIntent.Memory.CompactionTokenThreshold = 6000
+	goodIntent.Memory.GlobalMemoryTokenBudget = 550
+	goodPayload, _ := json.Marshal(map[string]any{"intent": goodIntent})
+	goodReq := httptest.NewRequest(http.MethodPut, "/api/ops/config", bytes.NewReader(goodPayload))
+	goodReq.Header.Set("Authorization", "Bearer "+srv.Token)
+	goodRec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(goodRec, goodReq)
+	if goodRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK for valid memory config, got %d: %s", goodRec.Code, goodRec.Body.String())
+	}
+
+	seedPath := filepath.Join(srv.RemHome, "config", "system-config.seed.json")
+	rawSeed, err := os.ReadFile(seedPath)
+	if err != nil {
+		t.Fatalf("expected seed file at %s: %v", seedPath, err)
+	}
+	if !bytes.Contains(rawSeed, []byte(`"compaction_token_threshold": 6000`)) {
+		t.Fatalf("expected seed file to contain compaction_token_threshold 6000, got:\n%s", string(rawSeed))
+	}
+	if !bytes.Contains(rawSeed, []byte(`"global_memory_token_budget": 550`)) {
+		t.Fatalf("expected seed file to contain global_memory_token_budget 550, got:\n%s", string(rawSeed))
 	}
 }
