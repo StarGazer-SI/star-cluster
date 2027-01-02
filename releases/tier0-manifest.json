@@ -731,6 +731,76 @@
     },
     {
       "bridged_to_tier1": false,
+      "default": true,
+      "description": "Enable local zero-shot NLI classifier for Workspace Chat Auto-Assist.",
+      "env_var": "WORKSPACE_CLASSIFIER_ENABLED",
+      "group": "rag_infra",
+      "group_label": "Document Processing",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Enable Workspace Auto-Assist Classifier",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'bool'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli",
+      "description": "HuggingFace model ID for the Workspace zero-shot NLI classifier.",
+      "env_var": "WORKSPACE_CLASSIFIER_MODEL_NAME",
+      "group": "rag_infra",
+      "group_label": "Document Processing",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Workspace Zero-Shot Classifier Model",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'str'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": "auto",
+      "description": "Inference device for Workspace classifier (auto | cuda | cpu).",
+      "env_var": "WORKSPACE_CLASSIFIER_DEVICE",
+      "group": "rag_infra",
+      "group_label": "Document Processing",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Workspace Classifier Device",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "typing.Literal['auto', 'cuda', 'cpu']"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": 2,
+      "description": "Maximum concurrent Workspace classifier inference threads.",
+      "env_var": "WORKSPACE_CLASSIFIER_MAX_CONCURRENCY",
+      "group": "rag_infra",
+      "group_label": "Document Processing",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Workspace Classifier Max Concurrency",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'int'>"
+    },
+    {
+      "bridged_to_tier1": false,
+      "default": false,
+      "description": "Require Workspace classifier weights from local cache without network lookups.",
+      "env_var": "WORKSPACE_CLASSIFIER_LOCAL_FILES_ONLY",
+      "group": "rag_infra",
+      "group_label": "Document Processing",
+      "index_bound": false,
+      "is_secret": false,
+      "label": "Workspace Classifier Offline-Only Mode",
+      "required_in_prod": false,
+      "restart_required": true,
+      "type": "<class 'bool'>"
+    },
+    {
+      "bridged_to_tier1": false,
       "default": "cl100k_base",
       "description": "tiktoken encoding name.",
       "env_var": "TOKENIZER_ENCODING",
@@ -1386,8 +1456,8 @@
             "x-unit": "seconds"
           },
           "mcp_tool_bypass_threshold": {
-            "default": 3,
-            "description": "When a user has this many tools or fewer, bind them directly without vector search.",
+            "default": 12,
+            "description": "When a user has this many tools or fewer (default 12), bind all tools directly in alphabetical order for faster prompt caching without vector search.",
             "maximum": 50,
             "minimum": 0,
             "title": "Direct Tool Binding Limit",
@@ -1479,7 +1549,7 @@
         "cowork_autosave_coalesce_sec": 600,
         "graph_recursion_limit": 120,
         "hil_approval_ttl_sec": 3600,
-        "mcp_tool_bypass_threshold": 3,
+        "mcp_tool_bypass_threshold": 12,
         "mcp_tool_recall_top_k": 12,
         "mcp_tool_retrieval_max_k": 3,
         "mcp_tool_retrieval_min_score": 0.25,
@@ -2110,42 +2180,62 @@
             "x-unit": "turns"
           },
           "compaction_token_threshold": {
-            "default": 600,
-            "description": "Uncompacted token count that triggers background conversation summarization.",
-            "maximum": 16000,
+            "default": 4000,
+            "description": "Uncompacted raw token count per topic (default 4,000) that triggers background Two-Band compaction.",
+            "maximum": 32000,
             "minimum": 200,
-            "title": "Summary Compaction Trigger",
+            "title": "Per-Topic Compaction Trigger",
             "type": "integer",
             "x-tag": "Compaction",
             "x-unit": "tokens"
           },
           "dedup_threshold": {
             "default": 0.85,
-            "description": "Similarity cutoff for merging duplicate facts in conversation summaries.",
+            "description": "Similarity cutoff (0.85 default) for routing duplicate new topic proposals into an existing topic bucket without overwriting its summary.",
             "maximum": 1.0,
             "minimum": 0.0,
-            "title": "Memory Fact Deduplication Threshold",
+            "title": "Topic Deduplication Threshold",
             "type": "number",
             "x-tag": "Topic Tracking"
           },
           "default_max_brief_tokens": {
-            "default": 500,
-            "description": "Target token ceiling for each summarized conversation topic brief.",
+            "default": 1500,
+            "description": "Target token size (1,200\u20131,500 default; 2,000 hard cap) for each Two-Band Living Topic Brief.",
             "maximum": 8000,
-            "minimum": 50,
-            "title": "Max Topic Brief Size",
+            "minimum": 100,
+            "title": "Target Topic Brief Size",
             "type": "integer",
             "x-tag": "Compaction",
             "x-unit": "tokens"
           },
           "drift_flush_threshold": {
             "default": 0.55,
-            "description": "Low similarity score indicating a sharp topic change that flushes pending turns.",
+            "description": "Similarity reference used for detecting sharp topic shifts in conversation memory.",
             "maximum": 1.0,
             "minimum": 0.0,
-            "title": "Topic Drift Flush Threshold",
+            "title": "Topic Drift Sensitivity",
             "type": "number",
             "x-tag": "Topic Tracking"
+          },
+          "folder_memory_token_budget": {
+            "default": 600,
+            "description": "Maximum tokens injected from a folder's private Tier 3 project memory.",
+            "maximum": 4000,
+            "minimum": 100,
+            "title": "Project / Folder Memory Budget",
+            "type": "integer",
+            "x-tag": "User Memory",
+            "x-unit": "tokens"
+          },
+          "global_memory_token_budget": {
+            "default": 450,
+            "description": "Maximum tokens injected from a user's private Tier 2 global preferences and rules.",
+            "maximum": 4000,
+            "minimum": 100,
+            "title": "Global User Memory Budget",
+            "type": "integer",
+            "x-tag": "User Memory",
+            "x-unit": "tokens"
           },
           "lock_retry_attempts": {
             "default": 3,
@@ -2167,11 +2257,11 @@
             "x-unit": "seconds"
           },
           "max_uncompacted_batch": {
-            "default": 10,
-            "description": "Maximum raw turns summarized in a single compaction pass.",
+            "default": 40,
+            "description": "High turn-count safety ceiling (default 40) forcing compaction even for very short turns.",
             "maximum": 100,
             "minimum": 1,
-            "title": "Max Turns per Summary Batch",
+            "title": "Max Raw Turns Safety Cap",
             "type": "integer",
             "x-tag": "Compaction",
             "x-unit": "turns"
@@ -2179,7 +2269,7 @@
           "recent_turns_limit": {
             "default": 3,
             "description": "Number of latest conversation turns always kept verbatim in short-term memory.",
-            "maximum": 5,
+            "maximum": 20,
             "minimum": 1,
             "title": "Verbatim Recent Turns Kept",
             "type": "integer",
@@ -2187,7 +2277,7 @@
             "x-unit": "turns"
           },
           "return_margin": {
-            "default": 0.1,
+            "default": 0.08,
             "description": "Required score lead over the active topic before switching back to an older topic.",
             "maximum": 1.0,
             "minimum": 0.0,
@@ -2235,7 +2325,7 @@
           },
           "topic_candidate_limit": {
             "default": 4,
-            "description": "Maximum candidate topic summaries fetched before pruning.",
+            "description": "Maximum candidate topic buckets fetched before Two-Anchor pruning.",
             "maximum": 20,
             "minimum": 1,
             "title": "Topic Search Candidates",
@@ -2244,24 +2334,31 @@
           },
           "topic_prune": {
             "$ref": "#/$defs/MemoryPruneBudgetConfig",
-            "description": "Relevance thresholds and token cap for selecting recalled topic summaries.",
+            "description": "Relevance thresholds and token cap for selecting recalled Topic Buckets (brief + uncompacted turns).",
             "title": "Topic Memory Pruning Budget",
             "x-tag": "Memory Recall"
           },
           "turn_candidate_limit": {
             "default": 10,
-            "description": "Maximum candidate historical turns fetched before pruning.",
+            "description": "Retained for compatibility; Topic Bucket v2 uses Topic-Only search.",
             "maximum": 50,
             "minimum": 1,
-            "title": "Turn Search Candidates",
+            "title": "Turn Search Candidates (Legacy)",
             "type": "integer",
             "x-tag": "Memory Recall"
           },
           "turn_prune": {
             "$ref": "#/$defs/MemoryPruneBudgetConfig",
-            "description": "Relevance thresholds and token cap for selecting recalled historical turns.",
-            "title": "Past Turn Pruning Budget",
+            "description": "Retained for compatibility; Topic Bucket v2 uses Topic-Only recall paired with on-demand turn inspection.",
+            "title": "Past Turn Pruning Budget (Legacy)",
             "x-tag": "Memory Recall"
+          },
+          "workspace_memory_token_budget": {
+            "default": 800,
+            "maximum": 4000,
+            "minimum": 100,
+            "title": "Workspace Memory Token Budget",
+            "type": "integer"
           }
         },
         "title": "Conversation Memory & Summaries",
@@ -2279,15 +2376,17 @@
       "tier_minus_1_defaults": {
         "active_sticky_threshold": 0.78,
         "cold_archive_turn_gap": 50,
-        "compaction_token_threshold": 600,
+        "compaction_token_threshold": 4000,
         "dedup_threshold": 0.85,
-        "default_max_brief_tokens": 500,
+        "default_max_brief_tokens": 1500,
         "drift_flush_threshold": 0.55,
+        "folder_memory_token_budget": 600,
+        "global_memory_token_budget": 450,
         "lock_retry_attempts": 3,
         "lock_retry_delay_sec": 0.25,
-        "max_uncompacted_batch": 10,
+        "max_uncompacted_batch": 40,
         "recent_turns_limit": 3,
-        "return_margin": 0.1,
+        "return_margin": 0.08,
         "return_topic_threshold": 0.72,
         "summarizer_max_tokens": 2500,
         "summarizer_temperature": 0.1,
@@ -2297,7 +2396,7 @@
           "max_k": 2,
           "min_score": 0.45,
           "relative_ratio": 0.65,
-          "token_budget": 1000
+          "token_budget": 3500
         },
         "turn_candidate_limit": 10,
         "turn_prune": {
@@ -2305,7 +2404,8 @@
           "min_score": 0.35,
           "relative_ratio": 0.55,
           "token_budget": 300
-        }
+        },
+        "workspace_memory_token_budget": 800
       }
     },
     "models.active": {
@@ -3540,6 +3640,56 @@
             },
             "title": "Direct Reply (No Search)",
             "type": "object"
+          },
+          "WorkspaceEngagementExecConfig": {
+            "additionalProperties": false,
+            "description": "Zero-shot DeBERTa engagement gate thresholds, labels, and anti-nuisance cooldown.",
+            "properties": {
+              "auto_engage_threshold": {
+                "default": 0.55,
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "title": "Auto Engage Threshold",
+                "type": "number"
+              },
+              "context_window_messages": {
+                "default": 3,
+                "maximum": 10,
+                "minimum": 0,
+                "title": "Context Window Messages",
+                "type": "integer"
+              },
+              "cooldown_sec": {
+                "default": 0.0,
+                "maximum": 300.0,
+                "minimum": 0.0,
+                "title": "Cooldown Seconds",
+                "type": "number"
+              },
+              "engage_label": {
+                "default": "asking for help, an explanation, code, or a summary",
+                "maxLength": 240,
+                "minLength": 3,
+                "title": "Engage Label",
+                "type": "string"
+              },
+              "hypothesis_template": {
+                "default": "The speaker is {}.",
+                "maxLength": 160,
+                "minLength": 3,
+                "title": "Hypothesis Template",
+                "type": "string"
+              },
+              "silent_label": {
+                "default": "making casual conversation, a greeting, or a status update",
+                "maxLength": 240,
+                "minLength": 3,
+                "title": "Silent Label",
+                "type": "string"
+              }
+            },
+            "title": "Workspace Engagement",
+            "type": "object"
           }
         },
         "additionalProperties": false,
@@ -3580,6 +3730,10 @@
             "description": "Fast conversational replies that do not require document search or external tools.",
             "title": "Direct Reply (No Search)",
             "x-tag": "Direct Reply"
+          },
+          "workspace_engagement": {
+            "$ref": "#/$defs/WorkspaceEngagementExecConfig",
+            "title": "Workspace Engagement"
           }
         },
         "title": "Response Speed & Reasoning Budgets",
@@ -3634,6 +3788,14 @@
           "max_tokens": 1024,
           "temperature": 0.3,
           "timeout_sec": 20.0
+        },
+        "workspace_engagement": {
+          "auto_engage_threshold": 0.55,
+          "context_window_messages": 3,
+          "cooldown_sec": 0.0,
+          "engage_label": "asking for help, an explanation, code, or a summary",
+          "hypothesis_template": "The speaker is {}.",
+          "silent_label": "making casual conversation, a greeting, or a status update"
         }
       }
     }

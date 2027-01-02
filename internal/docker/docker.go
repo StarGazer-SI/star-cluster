@@ -173,6 +173,15 @@ import modules.coworkspace.model
 import modules.personal_chat.agent.model
 import modules.mcp_server.model
 import modules.model_memory.personal_chat.model
+for _mod in (
+    "modules.personal_chat.folders.model",
+    "modules.workspace.model",
+    "modules.model_memory.workspace_chat.model",
+):
+    try:
+        __import__(_mod)
+    except ImportError:
+        pass
 from seeds.system_seeder import SystemSeeder
 asyncio.run(SystemSeeder().run())
 `
@@ -207,6 +216,15 @@ import modules.coworkspace.model
 import modules.personal_chat.agent.model
 import modules.mcp_server.model
 import modules.model_memory.personal_chat.model
+for _mod in (
+    "modules.personal_chat.folders.model",
+    "modules.workspace.model",
+    "modules.model_memory.workspace_chat.model",
+):
+    try:
+        __import__(_mod)
+    except ImportError:
+        pass
 
 async def run():
     accounts = json.loads(os.environ.get("REM_EXTRA_ACCOUNTS_JSON", "[]"))

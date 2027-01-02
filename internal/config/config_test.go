@@ -70,6 +70,9 @@ func TestRenderEnvMapDefaultsAndSplitHorizon(t *testing.T) {
 	if offlineEnv["DOCLING_ARTIFACTS_PATH"] != "/app/.cache/docling" {
 		t.Fatalf("expected /app/.cache/docling in offline mode, got %q", offlineEnv["DOCLING_ARTIFACTS_PATH"])
 	}
+	if offlineEnv["WORKSPACE_CLASSIFIER_LOCAL_FILES_ONLY"] != "true" {
+		t.Fatalf("expected WORKSPACE_CLASSIFIER_LOCAL_FILES_ONLY=true in offline mode, got %q", offlineEnv["WORKSPACE_CLASSIFIER_LOCAL_FILES_ONLY"])
+	}
 }
 
 func TestLANAndLocalhostHTTPClassificationAndEnv(t *testing.T) {

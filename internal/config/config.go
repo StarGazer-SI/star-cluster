@@ -686,6 +686,7 @@ func RenderEnvMap(intent ClusterIntent, secrets GeneratedSecrets, lock Lockfile,
 	if intent.OfflineMode {
 		env["REM_SERVER_IMAGE"] = lock.Images["rem_offline"]
 		env["DOCLING_ARTIFACTS_PATH"] = "/app/.cache/docling"
+		env["WORKSPACE_CLASSIFIER_LOCAL_FILES_ONLY"] = "true"
 	} else {
 		env["REM_SERVER_IMAGE"] = lock.Images["rem_slim"]
 	}

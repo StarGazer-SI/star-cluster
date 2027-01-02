@@ -5,7 +5,7 @@
 name: rem-cluster
 
 x-api-common: &api-common
-  image: ${REM_SERVER_IMAGE:-ghcr.io/stargazer-si/rem:0.1.0}
+  image: ${REM_SERVER_IMAGE:-ghcr.io/stargazer-si/rem:0.2.0}
   env_file:
     - path: ${REM_ENV_FILE:-../.env}
       required: false
@@ -32,7 +32,7 @@ x-api-common: &api-common
     interval: 15s
     timeout: 5s
     retries: 5
-    start_period: 20s
+    start_period: 40s
   networks:
     - rem_network
 
@@ -61,7 +61,7 @@ services:
       - rem_network
 
   web:
-    image: ${REM_WEB_IMAGE:-ghcr.io/stargazer-si/rem-web:0.1.0}
+    image: ${REM_WEB_IMAGE:-ghcr.io/stargazer-si/rem-web:0.2.0}
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null 2>&1 || exit 1"]
